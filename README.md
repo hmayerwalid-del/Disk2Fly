@@ -1,4 +1,6 @@
-# Clair — Analyseur de disque (version 2)
+# Disk2Fly — Analyseur de disque (version 2)
+
+![Disk2Fly — Analyseur de disque](media/i1.png)
 
 Application web **locale** pour explorer un disque ou un dossier et voir ce qui occupe la place.
 Python 3.10+ (bibliothèque standard uniquement, SQLite ≥ 3.25), aucune connexion Internet.
@@ -16,7 +18,7 @@ python app.py --port 8766 --db D:\autre\index.sqlite3
 
 ## Apparence
 
-Design repris du modèle de devoir : palette violet et or, cartes en relief avec barre gauche, bandeau d'en-tête en dégradé avec pastille « CL », onglets en bandeau violet foncé (onglet actif sur fond or), en-têtes de tableau violets, indices à barre dorée, police **Inter** (si installée, sinon Segoe UI) et filigrane diagonal « by HW » en Audiowide (police intégrée à la page). Le design est dans le bloc `<style id="design-devoir">` de `index.html` ; le bloc `<style id="a11y-petit-ecran">` (dernier du `<head>`, il l'emporte sur les précédents) regroupe les jetons de contraste, les anneaux de focus et le tiroir de filtres ; le filigrane est le `<svg class="wm">` en bas de page (le supprimer pour l'enlever).
+Design repris du modèle de devoir : palette violet et or, cartes en relief avec barre gauche, bandeau d'en-tête en dégradé avec pastille « D2F », onglets en bandeau violet foncé (onglet actif sur fond or), en-têtes de tableau violets, indices à barre dorée, police **Inter** (si installée, sinon Segoe UI) et filigrane diagonal « by HW » en Audiowide (police intégrée à la page). Le design est dans le bloc `<style id="design-devoir">` de `index.html` ; le bloc `<style id="a11y-petit-ecran">` (dernier du `<head>`, il l'emporte sur les précédents) regroupe les jetons de contraste, les anneaux de focus et le tiroir de filtres ; le filigrane est le `<svg class="wm">` en bas de page (le supprimer pour l'enlever).
 
 ## Petit écran et clavier
 
