@@ -534,8 +534,8 @@ html:root body .toolbar{scrollbar-width:auto}
 @media (prefers-reduced-motion:reduce){.filters,.filters.is-open,.filters-scrim,.filters.is-open~.filters-scrim{transition:none!important}}
 /* ── contraste renforcé (préférence OS « contraste élevé ») : violets plus sombres + bordures épaissies ── */
 @media (prefers-contrast:more){
- :root{--muted:#463d92;--muted-heading:#3a327e;--field-border:#4f43b8;--btn-border:#4439a0;--focus-light:#1d1563}
- html:root body :is(input,select,textarea,.path-input){border-width:2px}
+ :root{--muted:#443b8c;--muted-heading:#3a327e;--field-border:#4f43b8;--btn-border:#4439a0;--focus-light:#1d1563}
+ html:root body :is(input:not([type=checkbox]):not([type=radio]),select,textarea,.path-input){border-width:2px}
  html:root body button.secondary{border-width:2px}
 }
 /* barre de scan sur petit écran : 5 colonnes à texte insécable débordaient de la page dès ~500 px */

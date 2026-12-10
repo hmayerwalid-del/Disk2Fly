@@ -198,6 +198,7 @@ class BrowserCase(unittest.TestCase):
         if load_scan:
             page.select_option("#savedScans", str(self.scan_id))
             page.wait_for_selector("#tree .tnode", state="attached")   # attaché : l'Explorateur peut être masqué (onglet restauré)
+            page.wait_for_selector("#listCard tbody tr", state="attached")   # les lignes du tableau suivent l'arbre d'un tick
         return page
 
     def kbd_focus(self, page, selector):
@@ -781,3 +782,54 @@ class ChangesWithComparison(BrowserCase):
         colors = page.evaluate("[...document.querySelectorAll('#tmBox .tm-cell:not(.other)')].map(c=>getComputedStyle(c).backgroundImage)")
         self.assertGreater(len(set(colors)), 1)
 
+
+
+# ───────────── Task 6 : contraste renforcé (prefers-contrast: more) ─────────────
+class HighContrastTokens(unittest.TestCase):
+    def test_prefers_contrast_more_tokens(self):
+        # texte discret : AAA (7:1) sur ses fonds habituels (arbre, cartes claires)
+        for bg in ("#e2dffb", "#f7f6ff", "#ece9ff"):
+            self.assertGreaterEqual(contrast(hc_token("--muted"), bg), 7.0, bg)
+        self.assertGreaterEqual(contrast(hc_token("--muted"), "#cdc7f8"), 4.5)   # bandeau foncé : AA
+        for bg in ("#dedafc", "#cdc7f8"):
+            self.assertGreaterEqual(contrast(hc_token("--muted-heading"), bg), 4.5, bg)
+        # bordures : 3:1 minimum, partout où elles s'affichent
+        for bg in ("#ffffff", "#fbfcfa", "#ece9ff", "#cdc7f8"):
+            self.assertGreaterEqual(contrast(hc_token("--field-border"), bg), 3.0, bg)
+            self.assertGreaterEqual(contrast(hc_token("--btn-border"), bg), 3.0, bg)
+        # plus sombres que les valeurs par défaut : le renforcement est réel
+        for t in ("--muted", "--muted-heading", "--field-border", "--btn-border", "--focus-light"):
+            self.assertGreater(contrast(hc_token(t), "#ffffff"), contrast(token(t), "#ffffff"), t)
+        # bordures épaissies dans le même bloc
+        hc = final_block()[final_block().find("prefers-contrast:more"):]
+        self.assertIn("border-width:2px", hc)
+        self.assertEqual(hc.count("border-width:2px"), 2)
+
+    def test_default_block_untouched(self):
+        # hors prefers-contrast: more, les jetons par défaut ne bougent pas
+        self.assertEqual(token("--muted"), "#5f56a8")
+        self.assertEqual(token("--field-border"), "#7f75c9")
+        self.assertEqual(token("--btn-border"), "#6d62bf")
+
+
+@unittest.skipUnless(HAS_PLAYWRIGHT, "playwright absent")
+class HighContrastBrowser(BrowserCase):
+    def test_darker_tokens_and_thicker_borders(self):
+        page = self.open_page(1280, contrast="more")
+        # champs : bordure assombrie et doublée
+        self.assertEqual(self.computed(page, "#search", "border-top-color"), rgb_css(hc_token("--field-border")))
+        self.assertEqual(self.computed(page, "#search", "border-top-width"), "2px")
+        # boutons secondaires : bordure du jeton, 2 px (visible au bureau, hors tiroir)
+        info = page.evaluate("""()=>{const b=document.getElementById('resetFilters');
+          const c=getComputedStyle(b);return [c.borderTopColor,c.borderTopWidth]}""")
+        self.assertEqual(info[0], rgb_css(hc_token("--btn-border")))
+        self.assertEqual(info[1], "2px")
+        # textes discrets assombris
+        self.assertEqual(self.computed(page, ".page-heading p", "color"), rgb_css(hc_token("--muted-heading")))
+        col = css_to_hex(self.computed(page, "#tree .tt", "color"))
+        self.assertEqual(col, hc_token("--muted"))
+
+    def test_no_preference_unchanged(self):
+        page = self.open_page(1280)
+        self.assertEqual(self.computed(page, "#search", "border-top-color"), rgb_css(token("--field-border")))
+        self.assertEqual(self.computed(page, "#search", "border-top-width"), "1px")
