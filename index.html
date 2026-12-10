@@ -607,6 +607,8 @@ html:root body .toolbar{scrollbar-width:auto}
 .lang-selector{display:inline-flex;align-items:center;gap:5px;margin-left:12px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer;font-size:11px}
 </style>
 <script src="i18n.js"></script>
+<script src="instant-filters.js"></script>
+<script src="dashboard.js"></script>
 </head>
 <body><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="fiHalf" x1="0" x2="1" y1="0" y2="0"><stop offset="50%" stop-color="#d9a13d"/><stop offset="50%" stop-color="#fff"/></linearGradient></defs></svg><main class="shell">
 <header class="top"><div class="brand"><div class="logo">D2F</div><div><h1 data-i18n="app_title">DISK2FLY</h1><p data-i18n="app_subtitle">Exploration locale de fichiers</p></div></div><span class="local" data-i18n="local_mode">● TRAITEMENT LOCAL</span><select class="lang-selector" id="langSelector">
@@ -4944,5 +4946,19 @@ document.querySelector('.tab[data-tab="duplicates"]').addEventListener("click", 
 })();
 </script>
 <script src="media/refresh-stats-ui.js"></script>
-</body>
+
+<script>
+// Déclencher les graphiques du dashboard quand un scan est chargé
+let lastScanId = null;
+setInterval(() => {
+  if (window.jobId && window.jobId !== lastScanId) {
+    lastScanId = window.jobId;
+    
+    // Déclencher l'événement pour les graphiques
+    window.dispatchEvent(new CustomEvent('scanLoaded', { 
+      detail: { scanId: window.jobId } 
+    }));
+  }
+}, 1000);
+</script></body>
 </html>

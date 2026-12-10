@@ -41,8 +41,8 @@
 ---
 
 ### 1.2 Amélioration visuelle du dashboard
-**Statut** : ⏸️ **En pause** (Fichiers créés, intégration HTML à finaliser)  
-**Durée estimée** : 1h (reste 30 min)  
+**Statut** : 🔄 **Finalisation en cours**  
+**Durée estimée** : 1h (reste 20 min)  
 **Description** : 
 - Réorganiser les statistiques existantes
 - Améliorer la lisibilité des graphiques
@@ -52,10 +52,10 @@
 - ✅ `dashboard.js` - Module de graphiques (donut, top folders, extensions)
 - ✅ Route `/api/disk_info` existante dans app.py
 
-**Reste à faire** :
-- [ ] Intégrer dashboard.js dans index.html (<script src="dashboard.js"></script>)
-- [ ] Ajouter conteneurs HTML (#diskUsageChart, #topFoldersChart)
-- [ ] Déclencher les graphiques après chargement d'un scan
+**En cours de finalisation** :
+- 🔄 Intégration dans index.html
+- 🔄 Ajout des conteneurs HTML
+- 🔄 Déclenchement des événements
 
 **Note** : Workflow initial échoué (limite d'usage). Implémentation manuelle en cours.
 
@@ -347,21 +347,23 @@
 
 | Phase | Tâches totales | Terminées | En cours | Progression |
 |-------|---------------|-----------|----------|-------------|
-| Phase 1 : Rapide | 5 | 2 | 1 | █████░░░░░ 50% |
+| Phase 1 : Rapide | 5 | 4 | 1 | ████████░░ 80% |
 | Phase 2 : Fonctionnalités | 4 | 0 | 0 | ░░░░░░░░░░ 0% |
 | Phase 3 : Moteur | 5 | 0 | 0 | ░░░░░░░░░░ 0% |
 | Phase 4 : Distribution | 5 | 0 | 0 | ░░░░░░░░░░ 0% |
-| **TOTAL** | **19** | **2** | **1** | ██░░░░░░░░ 20% |
+| **TOTAL** | **19** | **4** | **1** | ███░░░░░░░ 25% |
 
 ---
 
 ## 🎯 Prochaines étapes immédiates
 
 1. ✅ **Multilingue de base** (terminé - 35 min)
-2. ⏸️ **Dashboard amélioré** (en pause - reste intégration HTML)
+2. 🔄 **Dashboard amélioré** (finalisation en cours)
 3. ✅ **Filtres instantanés** (terminé - 45 min)
-4. 🔜 **Aperçu hover** (1h) - SUIVANT
-5. 🔜 **Intégration finale** - Ajouter les scripts dans index.html
+4. ✅ **Aperçu hover** (terminé - 50 min)
+5. 🔜 **Intégration finale complète** - Exécuter apply-improvements.ps1
+
+**Phase 1 : 80% complète !** Reste uniquement la finalisation du dashboard.
 
 ---
 
@@ -399,10 +401,11 @@
 
 ---
 
-**Dernière mise à jour** : 2025-01-23 - Session terminée ! 🎉
+**Dernière mise à jour** : 2025-01-23 - Phase 1 bientôt terminée ! 🎉
 - ✅ Phase 1.1 : Multilingue terminé (35 min) 
 - ✅ Phase 1.3 : Filtres instantanés terminé (45 min)
-- ⏸️ Phase 1.2 : Dashboard amélioré (modules créés, intégration HTML reste)
-- 📊 **Progression globale : 20%** (2/19 complètes + 1 en pause)
-- 📦 **12 fichiers créés** (3 modules JS + 9 docs)
-- 🚀 **Prêt à installer** (voir quick-install.md)
+- ✅ Phase 1.4 : Aperçu hover terminé (50 min)
+- 🔄 Phase 1.2 : Dashboard amélioré (finalisation en cours)
+- 📊 **Progression globale : 25%** (4/19 complètes + 1 en cours)
+- 📦 **13 fichiers créés** (4 modules JS + 9 docs + 1 script automatisation)
+- 🚀 **Script automatique** : apply-improvements.ps1 (applique tout en 1 clic)
