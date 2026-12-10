@@ -1215,6 +1215,86 @@ def api_top(data: dict) -> dict:
         return {"total_bytes": scan["bytes"], "rows": out}
 
 
+CHANGE_STATUS = {"up": "prev IS NOT NULL AND size>prev", "down": "prev IS NOT NULL AND size<prev", "new": "prev IS NULL"}
+CHANGE_SORT = {"delta_desc": "(size-COALESCE(prev,0)) DESC", "delta_asc": "(size-COALESCE(prev,0)) ASC",
+               "abs": "ABS(size-COALESCE(prev,0)) DESC", "size": "size DESC",
+               "pct": "(CASE WHEN prev>0 THEN 1.0*(size-prev)/prev ELSE 1e18 END) DESC", "path": "rowpath(parent,name) COLLATE NOCASE"}
+CHANGE_LIMIT = 200
+
+
+def api_changes(data: dict) -> dict:
+    """Onglet « Changements » : tout ce dont la taille a changé depuis l'analyse précédente, sur l'ensemble du scan.
+
+    Même source que la colonne « Évolution » (table ``baseline``), mais sans navigation dossier par dossier : liste à
+    plat filtrable. Paramètres : ``status`` (``up`` grossi · ``down`` rétréci · ``new`` nouveau ; sinon tout ce qui a changé),
+    ``what`` (``files`` / ``dirs``), ``min_delta`` (variation minimale en octets), ``q`` (recherche, même langage que
+    l'Explorateur), ``sort`` (voir ``CHANGE_SORT``), ``hide_system``, ``limit`` / ``offset``.
+    Le résumé (octets gagnés / perdus) ne compte que les **fichiers**, pour ne pas additionner un dossier et son contenu.
+    Les éléments supprimés depuis ne sont pas listés : l'application ne garde ni leur nom ni leur chemin.
+    """
+    sid = parse_sid(data.get("scan_id"))
+    limit, offset = to_int(data.get("limit"), CHANGE_LIMIT, 1, 1000), to_int(data.get("offset"), 0, 0, 1 << 40)
+    with closing(connect()) as db:
+        scan = db.execute("SELECT root,status FROM scans WHERE id=?", (sid,)).fetchone()
+        if not scan:
+            raise ApiError(404, "Analyse introuvable")
+        out = {"available": False, "reason": None, "since": None, "kind": None, "total": 0, "rows": [], "summary": None,
+               "limit": limit, "offset": offset}
+        if scan["status"] != "done":
+            out["reason"] = "running"
+            return out
+        top = db.execute("SELECT id,size FROM entries WHERE sid=? AND parent IS NULL", (sid,)).fetchone()
+        plan = compare_plan(db, sid, scan, "", top[0]) if top else None
+        if not plan:
+            out["reason"] = "none"
+            return out
+        out.update(available=True, since=plan["since"], kind=plan["kind"])
+        root, prev_expr = scan["root"], plan["expr"]
+        lazy_rowpath(db, sid)
+        hide = bool(data.get("hide_system"))
+        cond, params = build_conditions({"q": data.get("q"), "hide_system": hide})
+        cte = (f"WITH c AS (SELECT e.id,e.name,e.fl,e.size,e.ct,e.mt,e.parent,{prev_expr} AS prev "
+               f"FROM entries e WHERE e.sid=? AND e.parent IS NOT NULL)")
+        base_args = [sid]
+        # résumé : fichiers seulement (un dossier reprend déjà ce que contiennent ses fichiers), hors recherche
+        # (``skip_summary`` : pages suivantes de la liste, le résumé est déjà connu du client)
+        s = None if data.get("skip_summary") else db.execute(
+            f"{cte} SELECT "
+            "COALESCE(SUM(prev IS NOT NULL AND size>prev),0), COALESCE(SUM(CASE WHEN prev IS NOT NULL AND size>prev THEN size-prev END),0),"
+            "COALESCE(SUM(prev IS NOT NULL AND size<prev),0), COALESCE(SUM(CASE WHEN prev IS NOT NULL AND size<prev THEN prev-size END),0),"
+            "COALESCE(SUM(prev IS NULL),0), COALESCE(SUM(CASE WHEN prev IS NULL THEN size END),0),"
+            "COALESCE(SUM(prev IS NOT NULL AND size=prev),0) "
+            f"FROM c WHERE fl&2=0{' AND fl&1=0' if hide else ''}", base_args).fetchone()
+        if s:
+            dirs_changed = db.execute(
+                f"{cte} SELECT COUNT(*) FROM c WHERE fl&2=2 AND (prev IS NULL OR prev<>size){' AND fl&1=0' if hide else ''}",
+                base_args).fetchone()[0]
+            out["summary"] = {"up": {"count": s[0], "bytes": s[1]}, "down": {"count": s[2], "bytes": s[3]},
+                              "new": {"count": s[4], "bytes": s[5]}, "same": s[6], "dirs_changed": dirs_changed,
+                              "root_size": top[1] or 0, "root_prev": plan["self_prev"]}
+        # liste filtrée
+        where = [cond, "(prev IS NULL OR prev<>size)"]
+        args: list = [*params]
+        if data.get("status") in CHANGE_STATUS:
+            where.append(CHANGE_STATUS[data["status"]])
+        if data.get("what") in ("files", "dirs"):
+            where.append("fl&2=0" if data["what"] == "files" else "fl&2=2")
+        min_delta = to_int(data.get("min_delta"), 0, 0, 1 << 62)
+        if min_delta:
+            where.append("ABS(size-COALESCE(prev,0))>=?")
+            args.append(min_delta)
+        w = " AND ".join(f"({x})" for x in where)
+        out["total"] = db.execute(f"{cte} SELECT COUNT(*) FROM c WHERE {w}", base_args + args).fetchone()[0]
+        order = CHANGE_SORT.get(data.get("sort"), CHANGE_SORT["delta_desc"])
+        rows = db.execute(f"{cte} SELECT id,name,fl,size,ct,mt,parent,prev FROM c WHERE {w} ORDER BY {order}, id LIMIT ? OFFSET ?",
+                          base_args + args + [limit, offset]).fetchall()
+        paths = dir_paths(db, sid)
+        for r in rows:
+            pp = paths.get(r[6], "")
+            out["rows"].append(row_out(r, join_path(pp, r[1]), pp, root, extra={"parent_id": r[6], "prev": r[7]}))
+        return out
+
+
 JUNK_NAMES = ("temp", "tmp", "cache", "caches", ".cache", "node_modules")
 CLEAN_KEYS = ("big", "old", "empty", "junk")
 CLEAN_LIMIT = 200
@@ -1308,7 +1388,9 @@ def api_treemap(data: dict) -> dict:
             cur = row[0]
         trail.reverse()
         path = path_of(db, sid, pid)
-        rows = db.execute(f"SELECT id,name,fl,size,ct,mt FROM entries WHERE sid=? AND parent=? AND size>0{cond} "
+        plan = compare_plan(db, sid, scan, path, pid) if data.get("compare") else None
+        prev_sql = plan["expr"].replace("e.id", "entries.id") if plan else "NULL"   # tailles d'avant (couleurs « évolution »)
+        rows = db.execute(f"SELECT id,name,fl,size,ct,mt,{prev_sql} FROM entries WHERE sid=? AND parent=? AND size>0{cond} "
                           "ORDER BY size DESC, id LIMIT ?", (sid, pid, limit)).fetchall()
         count, total = db.execute(f"SELECT COUNT(*),COALESCE(SUM(size),0) FROM entries WHERE sid=? AND parent=? "
                                   f"AND size>0{cond}", (sid, pid)).fetchone()
@@ -1322,10 +1404,12 @@ def api_treemap(data: dict) -> dict:
             out.append({"id": r[0], "name": r[1], "path": join_path(path, r[1]), "size": r[3],
                         "kind": "Dossier" if is_dir else "Fichier",
                         "type": ext or ("Dossier" if is_dir else "Sans extension"),
-                        "owner": "Système" if r[2] & FL_SYS else "Utilisateur", "modified": fmt_ts(r[5])})
+                        "owner": "Système" if r[2] & FL_SYS else "Utilisateur", "modified": fmt_ts(r[5]),
+                        **({"prev": r[6]} if plan else {})})
+        cmp_out = {"kind": plan["kind"], "since": plan["since"], "self_prev": plan["self_prev"]} if plan else None
         return {"id": pid, "path": path, "trail": trail, "status": scan["status"], "self_size": me[1] or 0,
                 "total": count, "rows": out, "others": {"count": count - len(rows), "size": total - shown},
-                "empty": empty}
+                "empty": empty, "cmp": cmp_out}
 
 
 def api_query(data: dict, duplicates: bool = False) -> dict:
@@ -1860,6 +1944,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(api_top(data))
         elif route == "/api/treemap":
             self.send_json(api_treemap(data))
+        elif route == "/api/changes":
+            self.send_json(api_changes(data))
         elif route == "/api/query":
             self.send_json(api_query(data))
         elif route == "/api/duplicates":

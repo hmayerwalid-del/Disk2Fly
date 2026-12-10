@@ -240,7 +240,7 @@ class MainTabs(BrowserCase):
             others:tabs.filter(t=>t.getAttribute('aria-selected')!=='true').map(t=>t.getAttribute('tabindex')),
             panels:tabs.map(t=>{const p=document.getElementById(t.getAttribute('aria-controls'));
               return p&&p.getAttribute('role')==='tabpanel'&&p.getAttribute('aria-labelledby')===t.id;})}}""")
-        self.assertEqual(info["n"], 10)
+        self.assertEqual(info["n"], 11)
         self.assertEqual(info["sel"], [["tab-explorer", "0"]])
         self.assertEqual(set(info["others"]), {"-1"})
         self.assertTrue(all(info["panels"]), info["panels"])
@@ -253,7 +253,7 @@ class MainTabs(BrowserCase):
         self.assertEqual(active(), "tab-duplicates")
         self.assertEqual(self.attr(page, "#tab-explorer", "aria-selected"), "true")
         self.assertFalse(page.evaluate("document.getElementById('explorerView').hidden"))
-        for _ in range(9):
+        for _ in range(10):
             page.keyboard.press("ArrowRight")
         self.assertEqual(active(), "tab-explorer")                 # bouclage
         page.keyboard.press("End")
@@ -312,6 +312,16 @@ class MainTabs(BrowserCase):
     def test_static_markup(self):
         self.assertNotIn('<nav class="tabs"', HTML)
         self.assertIn('role="tablist" aria-label="Pages statistiques"', HTML)
+
+
+class ResultAnnouncement(unittest.TestCase):
+    def test_dedicated_live_region_and_debounce(self):
+        self.assertIn('id="resultLive" role="status" aria-live="polite" aria-atomic="true"', HTML)
+        self.assertRegex(HTML, r"\.sr-only\{[^}]*clip")
+        self.assertIn("function announceResults", HTML)
+        self.assertIn("setTimeout(() => {", HTML[HTML.index("function announceResults"):HTML.index("function renderRows")])
+        # le compteur visuel #pageInfo reste muet : une seule zone annonce les résultats
+        self.assertNotIn('id="pageInfo" role', HTML)
 
 
 # ───────────── Task 3 : cartes de Nettoyage ─────────────
@@ -663,3 +673,95 @@ class UsageUpdates(BrowserCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ───────────── onglet « Changements » et couleurs du treemap ─────────────
+CONTRAST_JS = """()=>{const lin=c=>{c/=255;return c<=.04045?c/12.92:((c+.055)/1.055)**2.4};
+  const lum=s=>{const m=s.match(/\\d+/g).map(Number);return .2126*lin(m[0])+.7152*lin(m[1])+.0722*lin(m[2])};
+  const cr=(a,b)=>{const x=lum(a),y=lum(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)};
+  let worst=99,n=0;
+  document.querySelectorAll('#tmBox .tm-cell:not(.other)').forEach(c=>{const cs=getComputedStyle(c);
+    for(const col of cs.backgroundImage.match(/rgb\\([^)]*\\)/g)){worst=Math.min(worst,cr(cs.color,col))}n++});
+  return {worst,n}}"""
+
+
+@unittest.skipUnless(HAS_PLAYWRIGHT, "playwright absent")
+class TreemapColorsWithoutComparison(BrowserCase):
+    """Un seul scan : pas de comparaison possible, le mode « évolution » retombe sur la taille et le dit."""
+
+    def test_modes_keep_text_readable_and_legend_explains(self):
+        page = self.open_page(1280, 1000)
+        page.click("#tab-treemap")
+        page.wait_for_selector("#tmBox .tm-cell")
+        for mode in ("type", "size", "evo"):
+            page.select_option("#tmColor", mode)
+            got = page.evaluate(CONTRAST_JS)
+            self.assertGreater(got["n"], 0)
+            self.assertGreaterEqual(got["worst"], 4.5, f"mode {mode} : texte illisible sur une partie du dégradé")
+            self.assertTrue(page.evaluate("document.getElementById('tmLegend').textContent.trim().length>0"))
+        self.assertIn("Aucune analyse précédente", page.inner_text("#tmLegend"))
+        # chaque case porte un dégradé interne, pas une couleur plate
+        self.assertIn("linear-gradient", page.evaluate("getComputedStyle(document.querySelector('#tmBox .tm-cell:not(.other)')).backgroundImage"))
+
+    def test_changes_tab_explains_when_nothing_to_compare(self):
+        page = self.open_page(1280, 900)
+        page.click("#tab-changes")
+        page.wait_for_selector("#chgEmpty strong")
+        self.assertIn("Pas encore de comparaison", page.inner_text("#chgEmpty"))
+        self.assertEqual(page.evaluate("document.querySelectorAll('#chgRows tr').length"), 0)
+
+
+@unittest.skipUnless(HAS_PLAYWRIGHT, "playwright absent")
+class ChangesWithComparison(BrowserCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        root = Path(cls.tmp.name) / "arbre"
+        (root / "alpha" / "b.log").write_bytes(b"x" * 6000)         # 4000 → 6000 : grossit
+        (root / "beta" / "e.bin").write_bytes(b"x" * 1000)          # 70000 → 1000 : rétrécit
+        (root / "beta" / "nouveau.txt").write_bytes(b"x" * 300)     # nouveau
+        status, payload = cls.http("POST", "/api/refresh", {"path": str(root), "exclusions": {}})
+        assert status == 200, payload
+        for _ in range(200):
+            _, p = cls.http("GET", f"/api/job/{cls.scan_id}")
+            if json.loads(p)["status"] == "done":
+                break
+            time.sleep(0.05)
+
+    def test_tab_lists_filters_and_opens_in_explorer(self):
+        page = self.open_page(1280, 1000)
+        page.click("#tab-changes")
+        page.wait_for_selector("#chgRows tr")
+        txt = lambda sel: page.inner_text(sel).strip()
+        self.assertEqual((txt("#chgNAll"), txt("#chgNUp"), txt("#chgNDown"), txt("#chgNNew")), ("3", "1", "1", "1"))
+        names = lambda: page.evaluate("[...document.querySelectorAll('#chgRows .name-text')].map(e=>e.textContent)")
+        self.assertEqual(names(), ["b.log", "nouveau.txt", "e.bin"])            # plus forte hausse d'abord
+        page.click('#chgCards [data-st="down"]')
+        page.wait_for_function("()=>document.querySelectorAll('#chgRows tr').length===1")
+        self.assertEqual(names(), ["e.bin"])
+        self.assertEqual(self.attr(page, '#chgCards [data-st="down"]', "aria-pressed"), "true")
+        self.assertEqual(self.attr(page, '#chgCards [data-st="all"]', "aria-pressed"), "false")
+        page.click('#chgCards [data-st="all"]')
+        page.fill("#chgQ", "ext:log")
+        page.wait_for_function("()=>document.querySelectorAll('#chgRows tr').length===1")
+        self.assertEqual(names(), ["b.log"])
+        page.click("#chgRows tr")                                               # ouvre le dossier du fichier dans l'Explorateur
+        page.wait_for_function("()=>document.getElementById('explorerView').hidden===false")
+        self.assertEqual(self.attr(page, "#tab-explorer", "aria-selected"), "true")
+
+    def test_treemap_evolution_colors_and_contrast(self):
+        page = self.open_page(1280, 1000)
+        page.click("#tab-changes")
+        page.wait_for_selector("#chgRows tr")
+        page.click("#chgTreemap")                                               # bouton « Voir dans le treemap »
+        page.wait_for_selector("#tmBox .tm-cell")
+        self.assertEqual(page.eval_on_selector("#tmColor", "e=>e.value"), "evo")
+        legend = page.inner_text("#tmLegend")
+        self.assertIn("nouveau", legend)
+        self.assertNotIn("Aucune analyse précédente", legend)
+        got = page.evaluate(CONTRAST_JS)
+        self.assertGreaterEqual(got["worst"], 4.5)
+        # la cellule « beta » a grossi/rétréci : un dossier est coloré par son évolution, pas en brun uniforme
+        colors = page.evaluate("[...document.querySelectorAll('#tmBox .tm-cell:not(.other)')].map(c=>getComputedStyle(c).backgroundImage)")
+        self.assertGreater(len(set(colors)), 1)
+

@@ -149,6 +149,7 @@ tr.kbd{outline:2px solid #a4373a;outline-offset:-2px;background:#faf3fb}.tnode.s
 .open-bar::before{content:"";position:absolute;top:0;bottom:0;width:35%;background:linear-gradient(90deg,transparent,#e08a1e,transparent);animation:open-slide 1s ease-in-out infinite}
 @keyframes open-slide{from{left:-35%}to{left:100%}}
 .open-note{position:absolute;left:50%;top:52px;transform:translateX(-50%);z-index:4;display:flex;align-items:center;max-width:80%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#183b31;color:#fff;padding:7px 14px;border-radius:99px;font-size:12px;font-weight:700;box-shadow:0 6px 18px #0003;opacity:0;pointer-events:none;transition:opacity .1s}
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}
 .table-card.is-opening .open-bar,.table-card.is-opening .open-note{opacity:1}
 .table-card.is-opening .table-scroll{opacity:.6;transition:opacity .15s .12s}
 body.busy-open,body.busy-open #rows tr,body.busy-open .tnode{cursor:progress!important}
@@ -403,6 +404,26 @@ tbody tr.kbd{outline:2px solid var(--v1)}
 .dc-group td.path{max-width:none;white-space:normal;word-break:break-all}.dc-group tr.checked{background:#fdeeee}.dc-group tr.keep td:first-child{box-shadow:inset 3px 0 #3d9e88}
 .dc-empty{padding:34px 16px;text-align:center;color:#7b7690}
 </style>
+<style id="changements-treemap">
+/* Onglet « Changements » */
+.chg-cards .clean-card[data-st="all"]{--c:#5b4de0}.chg-cards .clean-card[data-st="up"]{--c:#d9731f}.chg-cards .clean-card[data-st="down"]{--c:#2f7d6a}.chg-cards .clean-card[data-st="new"]{--c:#2f63b5}
+.chg-cards .clean-card strong{font-variant-numeric:tabular-nums}
+.chg-controls .dup-row{align-items:flex-end}
+.chg-field{display:grid;gap:3px;font-size:11px;font-weight:800;color:#544c94}.chg-field .saved-select{min-width:150px;font-weight:600}
+.chg-q{flex:1;min-width:190px}.chg-q input{width:100%;padding:9px 11px;border:1px solid #7f75c9;border-radius:9px;background:#fff;color:var(--ink);font:inherit;font-weight:500}
+.chg-note{margin:2px 0 0;font-size:11px}
+#chgRows tr{cursor:pointer}.chg-num{font:11px Consolas,monospace;white-space:nowrap;text-align:right}.chg-pct{font:11px Consolas,monospace;white-space:nowrap}
+.chg-pct.up{color:#a8501a}.chg-pct.down{color:#1c7457}
+/* Treemap : légende des dégradés + textes foncés sur cases claires */
+.tm-legend{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:2px 4px 8px;font-size:11px;color:#3a3560}
+.tm-legend .tm-ramp{display:block;width:min(320px,45vw);height:12px;border-radius:99px;border:1px solid #7f75c9}
+.tm-legend .tm-ends{display:flex;align-items:center;gap:7px;font-variant-numeric:tabular-nums}
+.tm-legend .tm-sw{display:inline-flex;align-items:center;gap:5px}.tm-legend .tm-sw i{display:inline-block;width:12px;height:12px;border-radius:3px;border:1px solid #0003}
+.tm-cell{background-clip:padding-box}
+.tm-cell.dk{color:#0c0a1c;text-shadow:none}.tm-cell.dk b,.tm-cell.dk small{text-shadow:none}
+.tm-cell.dir{box-shadow:inset 0 0 0 2px #ffffff66,inset 0 -10px 14px -10px #0000003d}
+.tm-cell.dk.dir{box-shadow:inset 0 0 0 2px #ffffff99,inset 0 -10px 14px -10px #00000026}
+</style>
 <style id="a11y-petit-ecran">
 /* ═══ Accessibilité & petit écran (WCAG 2.2 AA) — ce bloc vient en dernier : il gagne sur les précédents ═══
    Jetons en hexadécimal littéral (lus par tests/test_front_a11y.py). */
@@ -522,7 +543,7 @@ html:root body .toolbar{scrollbar-width:auto}
 <details class="exclude-panel" id="excludePanel"><summary><span>Exclusions du scan</span><small>Dossiers multiples · extensions · dates · tailles</small></summary><div class="exclude-groups"><section class="exclude-block"><h4>Chemins et types</h4><div class="field"><div class="exclude-label-row"><label>Dossiers / chemins à ignorer</label><button class="exclude-add" id="addFolderExclude" type="button">＋ Ajouter</button></div><div id="folderExcludeList" class="folder-exclude-list"></div><p class="exclude-help">Un dossier ignoré entraîne l’exclusion de tout son contenu. Saisissez un chemin ou un motif par ligne.</p></div><div class="field extension-field"><label>Extensions à ignorer</label><input id="excludeExtensions" placeholder="tmp ; log ; bak"></div><label class="checkline exclude-system"><input id="excludeSystem" type="checkbox"> Ignorer les éléments système</label></section><section class="exclude-block"><h4>Période et taille</h4><div class="exclude-subgroup"><label class="exclude-group-label">Exclure les fichiers modifiés entre</label><div class="grid2"><input id="excludeDateFrom" type="date" aria-label="Date de début à exclure"><input id="excludeDateTo" type="date" aria-label="Date de fin à exclure"></div></div><div class="exclude-subgroup"><label class="exclude-group-label">Ignorer les fichiers hors de cette taille</label><div class="size-stack"><div class="size-field"><input id="excludeMinSize" type="number" min="0" step="any" inputmode="decimal" placeholder="Minimum"><select id="excludeMinSizeUnit" aria-label="Unité"><option value="1">octets</option><option value="1024">Ko</option><option value="1048576" selected>Mo</option><option value="1073741824">Go</option><option value="1099511627776">To</option></select></div><div class="size-field"><input id="excludeMaxSize" type="number" min="0" step="any" inputmode="decimal" placeholder="Maximum"><select id="excludeMaxSizeUnit" aria-label="Unité"><option value="1">octets</option><option value="1024">Ko</option><option value="1048576" selected>Mo</option><option value="1073741824">Go</option><option value="1099511627776">To</option></select></div></div></div><p class="exclude-help">Les limites de taille définissent la plage conservée. Les règles sont enregistrées avec le scan et reprises automatiquement.</p></section></div></details>
 <div id="resumeNotice" class="resume-notice" hidden><span><b>Scan incomplet sauvegardé</b><small id="resumeText">Vous pouvez reprendre là où il s’est arrêté.</small></span><button class="primary" id="resumeBtn">Reprendre le scan</button></div>
 <section class="stats"><div class="card stat accent-a"><small>Fichiers</small><strong id="statFiles">—</strong></div><div class="card stat accent-b"><small>Dossiers</small><strong id="statFolders">—</strong></div><div class="card stat accent-c"><small>Espace total</small><strong id="statSize">—</strong></div><div class="card stat accent-d"><small>Dans la vue</small><strong id="statShown">—</strong></div></section>
-<div class="tabs" role="tablist" aria-label="Pages statistiques"><button class="tab active" data-tab="explorer" role="tab" id="tab-explorer" aria-controls="explorerView" aria-selected="true" tabindex="0">Explorateur</button><button class="tab" data-tab="duplicates" role="tab" id="tab-duplicates" aria-controls="duplicatesView" aria-selected="false" tabindex="-1">Doublons</button><button class="tab" data-tab="cleanup" role="tab" id="tab-cleanup" aria-controls="cleanupView" aria-selected="false" tabindex="-1">Nettoyage</button><button class="tab" data-tab="top" role="tab" id="tab-top" aria-controls="topView" aria-selected="false" tabindex="-1">Plus gros éléments</button><button class="tab" data-tab="treemap" role="tab" id="tab-treemap" aria-controls="treemapView" aria-selected="false" tabindex="-1">Treemap</button><button class="tab" data-tab="extensions" role="tab" id="tab-extensions" aria-controls="extensionsView" aria-selected="false" tabindex="-1">Extensions</button><button class="tab" data-tab="owners" role="tab" id="tab-owners" aria-controls="ownersView" aria-selected="false" tabindex="-1">Système / utilisateur</button><button class="tab" data-tab="periods" role="tab" id="tab-periods" aria-controls="periodsView" aria-selected="false" tabindex="-1">Par période</button><button class="tab" data-tab="sizes" role="tab" id="tab-sizes" aria-controls="sizesView" aria-selected="false" tabindex="-1">Par taille</button><button class="tab" data-tab="favorites" role="tab" id="tab-favorites" aria-controls="favoritesView" aria-selected="false" tabindex="-1">★ Favoris <span class="fav-count" id="favTabCount" hidden>0</span></button></div>
+<div class="tabs" role="tablist" aria-label="Pages statistiques"><button class="tab active" data-tab="explorer" role="tab" id="tab-explorer" aria-controls="explorerView" aria-selected="true" tabindex="0">Explorateur</button><button class="tab" data-tab="duplicates" role="tab" id="tab-duplicates" aria-controls="duplicatesView" aria-selected="false" tabindex="-1">Doublons</button><button class="tab" data-tab="cleanup" role="tab" id="tab-cleanup" aria-controls="cleanupView" aria-selected="false" tabindex="-1">Nettoyage</button><button class="tab" data-tab="top" role="tab" id="tab-top" aria-controls="topView" aria-selected="false" tabindex="-1">Plus gros éléments</button><button class="tab" data-tab="changes" role="tab" id="tab-changes" aria-controls="changesView" aria-selected="false" tabindex="-1">Changements</button><button class="tab" data-tab="treemap" role="tab" id="tab-treemap" aria-controls="treemapView" aria-selected="false" tabindex="-1">Treemap</button><button class="tab" data-tab="extensions" role="tab" id="tab-extensions" aria-controls="extensionsView" aria-selected="false" tabindex="-1">Extensions</button><button class="tab" data-tab="owners" role="tab" id="tab-owners" aria-controls="ownersView" aria-selected="false" tabindex="-1">Système / utilisateur</button><button class="tab" data-tab="periods" role="tab" id="tab-periods" aria-controls="periodsView" aria-selected="false" tabindex="-1">Par période</button><button class="tab" data-tab="sizes" role="tab" id="tab-sizes" aria-controls="sizesView" aria-selected="false" tabindex="-1">Par taille</button><button class="tab" data-tab="favorites" role="tab" id="tab-favorites" aria-controls="favoritesView" aria-selected="false" tabindex="-1">★ Favoris <span class="fav-count" id="favTabCount" hidden>0</span></button></div>
 <section id="explorerView" class="layout tab-view" role="tabpanel" aria-labelledby="tab-explorer"><aside class="card filters" id="filtersPanel" tabindex="-1"><h3 class="card-title">Filtres <button class="secondary" id="resetFilters" style="padding:5px 8px;font-size:10px">Réinitialiser</button></h3>
 <div class="field saved-filters"><label>FILTRES ENREGISTRÉS</label><div class="sf-row"><select id="savedFilters" aria-label="Filtres enregistrés"><option value="">— Filtres enregistrés —</option></select><button type="button" class="secondary" id="sfDelete" title="Supprimer le filtre choisi" aria-label="Supprimer le filtre choisi" disabled>✕</button></div><div class="sf-row"><input id="sfName" placeholder="Nom, ex. Vidéos &gt; 500 Mo" maxlength="60" aria-label="Nom du filtre"><button type="button" class="secondary" id="sfSave" title="Enregistrer la recherche, la taille, la date et le type actuels">Enregistrer</button></div></div>
 <div class="field"><label for="search">RECHERCHE RAPIDE</label><input id="search" placeholder="ext:pdf -chemin:cache taille:>10Mo"><div class="query-help">Mots libres · ext:pdf · chemin:docs · taille:&gt;10Mo · date:2025 · -ext:tmp</div></div>
@@ -538,7 +559,7 @@ html:root body .toolbar{scrollbar-width:auto}
 <button type="button" class="secondary filters-close" id="filtersClose">Fermer</button></aside><div class="filters-scrim" id="filtersScrim"></div><div class="content"><button type="button" class="secondary filters-toggle" id="filtersToggle" aria-expanded="false" aria-controls="filtersPanel">Filtres <span class="filters-count" id="filtersCount" hidden>0</span></button><div class="active-chips" id="activeChips" role="group" aria-label="Filtres actifs" hidden></div><div class="card toolbar"><label class="select-all"><input type="checkbox" id="selectAll"> Tout sélectionner</label><span class="count" id="selectedCount">0 sélectionné</span><label class="color-label">Couleurs<select id="colorMode"><option value="type">Par type</option><option value="size">Par taille</option><option value="path">Par chemin</option><option value="date">Par date</option></select></label><label class="color-label size-label">Repères de taille<select id="sizeMark"><option value="both">Couleur + symbole</option><option value="color">Couleur</option><option value="symbol">Symbole</option><option value="off">Aucun</option></select></label><span class="size-legend" id="sizeLegend"></span><span class="spacer"></span><button class="secondary" id="favAddBtn" title="Ajouter les éléments cochés à la liste de favoris (raccourci : F)">★ Ajouter aux favoris</button><button class="secondary" id="exportBtn">Exporter</button><button class="secondary" id="openBtn">Emplacement</button><div class="more-wrap" id="moreWrap"><button type="button" class="secondary" id="moreBtn" aria-expanded="false" aria-controls="moreMenu">Plus ⋯</button><div class="more-menu" id="moreMenu" hidden></div></div><button class="secondary danger" id="deleteBtn">Supprimer</button></div>
 <div class="sel-bar empty" id="selBar" role="status" aria-live="polite"><div class="sel-info"><span class="sel-main" id="selMain">0 élément</span><span class="sel-detail" id="selDetail">Cochez des lignes, ou utilisez le bouton ci-contre.</span><span class="sel-track" aria-hidden="true"><i id="selFill"></i></span></div><button type="button" class="secondary" id="selAllFiltered" title="Coche tous les éléments qui correspondent aux filtres, sur toutes les pages">Tout cocher dans la vue filtrée</button><button type="button" class="secondary" id="selNone" disabled>Tout décocher</button></div>
 <div class="explorer-split" id="split"><aside class="card tree-card"><div class="tree-head"><span>Dossiers</span><button type="button" class="legend-btn" id="legendBtn" title="Légende des icônes" aria-expanded="false">?</button></div><div class="legend-panel" id="legendPanel"></div><div id="tree" class="tree" role="tree"><div class="muted tree-empty">Aucun scan chargé</div></div></aside><div class="splitter" id="splitter" title="Glisser pour redimensionner"></div><div class="pane"><div class="card pathbar"><button class="secondary" id="backBtn" type="button" title="Aucune adresse précédente" disabled>←</button><button class="secondary" id="fwdBtn" type="button" title="Aucune adresse suivante" disabled>→</button><button class="secondary" id="histBtn" type="button" title="Adresses visitées" aria-haspopup="menu" aria-expanded="false" disabled>▾</button><button class="secondary" id="upBtn" type="button" title="Dossier parent (Retour arrière)" disabled>↑</button><div class="addr" id="addr" title="Cliquer pour saisir ou coller un chemin (Ctrl+L)"><nav class="crumbs" id="curPath" aria-label="Chemin du dossier">—</nav><input class="go-input" id="goInput" hidden spellcheck="false" autocomplete="off" aria-label="Aller à un chemin" placeholder="Coller un chemin puis Entrée"></div><div class="hist-menu" id="histMenu" role="menu" hidden></div></div>
-<div class="card table-card" id="listCard"><div class="open-bar" id="openBar" aria-hidden="true"></div><div class="open-note" id="openNote" role="status" aria-live="polite"></div><div class="live-chip" id="liveChip" role="status" aria-live="off" hidden></div><div class="cmp-note" id="cmpNote" role="status" hidden></div><div class="table-scroll"><table><thead><tr><th style="width:30px"></th><th class="sortable" data-sort="name">Nom</th><th class="sortable" data-sort="size">Taille</th><th title="Part de la taille du dossier ouvert">Part</th><th class="sortable" data-sort="delta" title="Ce qui a changé depuis l’analyse précédente du même dossier (disponible dès la 2ᵉ analyse ou après une mise à jour rapide)">Évolution</th><th class="sortable" data-sort="type">Type</th><th class="sortable" data-sort="owner">Catégorie</th><th class="sortable" data-sort="created">Création</th><th class="sortable" data-sort="modified">Modifié</th><th class="sortable" data-sort="path">Chemin</th></tr></thead><tbody id="rows"></tbody></table><div class="empty" id="empty"><strong>Aucun scan chargé</strong>Choisissez un chemin puis lancez l’analyse.</div></div><div class="pager"><span id="pageInfo">0 élément</span><div><button class="secondary" id="pagePrev">← Précédent</button><button class="secondary" id="pageNext">Suivant →</button></div></div></div></div></div>
+<div class="card table-card" id="listCard"><div class="open-bar" id="openBar" aria-hidden="true"></div><div class="open-note" id="openNote" role="status" aria-live="polite"></div><div class="sr-only" id="resultLive" role="status" aria-live="polite" aria-atomic="true"></div><div class="live-chip" id="liveChip" role="status" aria-live="off" hidden></div><div class="cmp-note" id="cmpNote" role="status" hidden></div><div class="table-scroll"><table><thead><tr><th style="width:30px"></th><th class="sortable" data-sort="name">Nom</th><th class="sortable" data-sort="size">Taille</th><th title="Part de la taille du dossier ouvert">Part</th><th class="sortable" data-sort="delta" title="Ce qui a changé depuis l’analyse précédente du même dossier (disponible dès la 2ᵉ analyse ou après une mise à jour rapide)">Évolution</th><th class="sortable" data-sort="type">Type</th><th class="sortable" data-sort="owner">Catégorie</th><th class="sortable" data-sort="created">Création</th><th class="sortable" data-sort="modified">Modifié</th><th class="sortable" data-sort="path">Chemin</th></tr></thead><tbody id="rows"></tbody></table><div class="empty" id="empty"><strong>Aucun scan chargé</strong>Choisissez un chemin puis lancez l’analyse.</div></div><div class="pager"><span id="pageInfo">0 élément</span><div><button class="secondary" id="pagePrev">← Précédent</button><button class="secondary" id="pageNext">Suivant →</button></div></div></div></div></div>
 <div class="card" style="padding:13px 15px;margin-top:11px"><h3 class="card-title" style="margin-bottom:9px">Tri multi-critère <button class="secondary" id="addSort" style="padding:5px 8px;font-size:11px">+ Ajouter un critère</button></h3><div class="sort-box" id="sortBox"></div></div>
 </div></section>
 <section id="duplicatesView" class="tab-view stats-page" role="tabpanel" aria-labelledby="tab-duplicates" hidden>
@@ -585,10 +606,29 @@ html:root body .toolbar{scrollbar-width:auto}
 <span class="muted" style="font-size:11px">Un clic sur une ligne ouvre l’élément dans l’Explorateur. Un dossier contient ses sous-éléments : ils figurent aussi dans le classement.</span></div></div>
 <div class="card table-card"><div class="table-scroll"><table><thead><tr><th style="width:44px">#</th><th>Nom</th><th>Taille</th><th title="Part de la taille totale du scan">Part</th><th>Type</th><th>Modifié</th><th>Chemin</th></tr></thead><tbody id="topRows"></tbody></table><div class="empty" id="topEmpty"><strong>Aucun scan chargé</strong>Choisissez un chemin puis lancez l’analyse.</div></div></div>
 </section>
+<section id="changesView" class="tab-view stats-page" role="tabpanel" aria-labelledby="tab-changes" hidden>
+<div class="page-heading"><div><span class="eyebrow">Suivi</span><h2>Changements de taille</h2><p id="chgSummary">Ce qui a grossi, rétréci ou apparu depuis l’analyse précédente du même dossier.</p></div></div>
+<div class="clean-cards chg-cards" id="chgCards" role="group" aria-label="Type de changement">
+<button type="button" class="clean-card on" data-st="all" aria-pressed="true"><b>Tout ce qui a changé</b><small>Fichiers · variation nette</small><strong id="chgNAll">—</strong><span id="chgBAll"></span></button>
+<button type="button" class="clean-card" data-st="up" aria-pressed="false"><b>▲ Ont grossi</b><small>Fichiers déjà présents avant</small><strong id="chgNUp">—</strong><span id="chgBUp"></span></button>
+<button type="button" class="clean-card" data-st="down" aria-pressed="false"><b>▼ Ont rétréci</b><small>Fichiers déjà présents avant</small><strong id="chgNDown">—</strong><span id="chgBDown"></span></button>
+<button type="button" class="clean-card" data-st="new" aria-pressed="false"><b>✚ Nouveaux</b><small>Absents de l’analyse précédente</small><strong id="chgNNew">—</strong><span id="chgBNew"></span></button>
+</div>
+<div class="card dup-controls chg-controls"><div class="dup-row">
+<label class="chg-field">Afficher<select id="chgWhat" class="saved-select"><option value="files">Fichiers</option><option value="all">Fichiers et dossiers</option><option value="dirs">Dossiers (cumul de leur contenu)</option></select></label>
+<label class="chg-field">Variation minimale<select id="chgMin" class="saved-select"><option value="0">Toute variation</option><option value="1024">≥ 1 Ko</option><option value="1048576">≥ 1 Mo</option><option value="10485760">≥ 10 Mo</option><option value="104857600">≥ 100 Mo</option><option value="1073741824">≥ 1 Go</option></select></label>
+<label class="chg-field">Trier par<select id="chgSort" class="saved-select"><option value="delta_desc">Plus forte hausse</option><option value="delta_asc">Plus forte baisse</option><option value="abs">Plus grande variation</option><option value="pct">Plus forte variation en %</option><option value="size">Taille actuelle</option><option value="path">Chemin</option></select></label>
+<label class="chg-field chg-q">Filtrer<input type="search" id="chgQ" placeholder="nom, ext:pdf, chemin:cache…" autocomplete="off"></label>
+<button class="secondary" id="chgTreemap" title="Ouvrir le treemap en couleurs d’évolution (orange = a grossi, vert = a rétréci)">Voir dans le treemap</button>
+</div>
+<p class="muted chg-note" id="chgNote">Les totaux ne comptent que les fichiers : un dossier reprend déjà la variation de son contenu. Les éléments supprimés depuis ne sont pas listés. Un clic sur une ligne l’ouvre dans l’Explorateur.</p></div>
+<div class="card table-card"><div class="table-scroll"><table><thead><tr><th>Nom</th><th title="Variation de taille depuis l’analyse précédente">Évolution</th><th>Avant</th><th>Maintenant</th><th title="Variation relative à la taille d’avant">%</th><th>Modifié</th><th>Chemin</th></tr></thead><tbody id="chgRows"></tbody></table><div class="empty" id="chgEmpty"><strong>Aucun scan chargé</strong>Choisissez un chemin puis lancez l’analyse.</div></div>
+<div class="pager"><span id="chgInfo" role="status" aria-live="polite">0 élément</span><div><button class="secondary" id="chgMore" hidden>Afficher plus</button></div></div></div>
+</section>
 <section id="treemapView" class="tab-view stats-page" role="tabpanel" aria-labelledby="tab-treemap" hidden>
 <div class="page-heading"><div><span class="eyebrow">Cartographie</span><h2>Treemap</h2><p id="tmSummary">Chaque rectangle est proportionnel à la taille de l’élément. Cliquez un dossier pour y descendre.</p></div></div>
-<div class="card dup-controls"><div class="dup-row"><button class="secondary" id="tmUp" disabled title="Dossier parent (Retour arrière)">↑ Parent</button><div id="tmCrumbs" class="tm-crumbs" aria-label="Chemin du treemap"></div><span class="spacer" style="flex:1"></span><label class="color-label">Couleurs<select id="tmColor"><option value="type">Par type</option><option value="size">Par taille</option></select></label><button class="secondary" id="tmOpen" title="Afficher ce dossier dans l’Explorateur de l’application">Ouvrir dans l’Explorateur</button></div></div>
-<div class="card tm-card"><div id="tmBox" class="tm-box" tabindex="0" aria-label="Treemap des dossiers"></div><div class="empty" id="tmEmpty"><strong>Aucun scan chargé</strong>Choisissez un chemin puis lancez l’analyse.</div></div>
+<div class="card dup-controls"><div class="dup-row"><button class="secondary" id="tmUp" disabled title="Dossier parent (Retour arrière)">↑ Parent</button><div id="tmCrumbs" class="tm-crumbs" aria-label="Chemin du treemap"></div><span class="spacer" style="flex:1"></span><label class="color-label">Couleurs<select id="tmColor"><option value="type">Par type (intensité = taille)</option><option value="size">Par taille (dégradé continu)</option><option value="evo">Par évolution (vs analyse précédente)</option></select></label><button class="secondary" id="tmOpen" title="Afficher ce dossier dans l’Explorateur de l’application">Ouvrir dans l’Explorateur</button></div></div>
+<div class="card tm-card"><div id="tmLegend" class="tm-legend" aria-label="Légende des couleurs"></div><div id="tmBox" class="tm-box" tabindex="0" aria-label="Treemap des dossiers"></div><div class="empty" id="tmEmpty"><strong>Aucun scan chargé</strong>Choisissez un chemin puis lancez l’analyse.</div></div>
 <div id="tmTip" class="tm-tip" hidden></div>
 </section>
 <section id="extensionsView" class="tab-view stats-page" role="tabpanel" aria-labelledby="tab-extensions" hidden><div class="page-heading"><div><span class="eyebrow">Répartition</span><h2>Types d’extension</h2><p>Extensions les plus fréquentes et volume associé.</p></div></div><div class="stats-grid"><article class="card chart-card"><h3>Les plus présentes</h3><div id="extensionStats" class="bars"></div></article><article class="card chart-card"><h3>Poids par extension</h3><div id="extensionBytes" class="bars"></div></article></div></section>
@@ -1053,6 +1093,25 @@ function updateCmpNote() {
   box.innerHTML = `Évolution ${origin}${self}. <span class="muted">Cliquez sur l’en-tête « Évolution » pour trier par ce qui a le plus grossi.</span>`;
   box.hidden = false;
 }
+/* Annonce vocale du nombre de résultats (zone #resultLive). Différée pour ne pas parler à chaque frappe dans la recherche ;
+   seuls un changement de dossier ou de nombre déclenche une annonce (pas le tri ni la page), et rien pendant un scan ou une ouverture. */
+let resultLiveKey = "",
+  resultLiveTimer = 0;
+function announceResults(total, of) {
+  const key = `${currentNode ? currentNode.id : ""}|${total}|${of}|${flatMode ? 1 : 0}`;
+  if (key === resultLiveKey) return;
+  resultLiveKey = key;
+  clearTimeout(resultLiveTimer);
+  $("resultLive").textContent = ""; // vider d'abord : un texte identique serait sinon ignoré par le lecteur d'écran
+  resultLiveTimer = setTimeout(() => {
+    if (opening || scanActive()) {
+      resultLiveKey = ""; // les totaux bougent : on réessaiera au prochain affichage
+      return;
+    }
+    const n = (v) => v.toLocaleString("fr-FR");
+    $("resultLive").textContent = !total ? "Aucun élément affiché" : `${n(total)} élément${total > 1 ? "s" : ""} affiché${total > 1 ? "s" : ""}${of > total ? " sur " + n(of) : ""}`;
+  }, 800);
+}
 function renderRows() {
   const body = $("rows"),
     total = flatMode ? visibleRows.length : folderTotal,
@@ -1086,6 +1145,7 @@ function renderRows() {
   $("pageInfo").textContent = total
     ? `${(start + 1).toLocaleString("fr-FR")}–${Math.min(start + PAGE_SIZE, total).toLocaleString("fr-FR")} sur ${total.toLocaleString("fr-FR")}${note}`
     : "0 élément";
+  announceResults(total, flatMode ? flatTotal : total);
   $("pagePrev").disabled = pageIndex === 0;
   $("pageNext").disabled = pageIndex >= pages - 1;
   $("statShown").textContent = total.toLocaleString("fr-FR");
@@ -1825,7 +1885,9 @@ async function liveExplorer(id) {
 function sortChanged() {
   return applyFilters(); // le tri ne concerne que le volet droit ; le cache est invalidé par sa signature
 }
+let datasetStamp = ""; /* change quand l'analyse affichée est réécrite (nouveau scan, mise à jour rapide) : invalide les listes en cache */
 function setDataset(meta) {
+  datasetStamp = String(meta.updated || "") + "|" + String(meta.status || "");
   root = meta.root || root;
   jobId = meta.id || jobId;
   resetExplorer();
@@ -2928,6 +2990,8 @@ document.querySelector('.tab[data-tab="cleanup"]').addEventListener("click", () 
 /* Après une suppression : la liste du nettoyage est périmée ; on la recharge si l'onglet est ouvert. */
 function cleanAfterDelete() {
   CLEAN.scan = "";
+  CHG.key = "";
+  if (!$("changesView").hidden) chgLoad();
   if (!$("cleanupView").hidden) cleanLoad();
 }
 
@@ -2972,6 +3036,127 @@ $("topRows").addEventListener("click", async (e) => {
 });
 document.querySelector('.tab[data-tab="top"]').addEventListener("click", () => {
   if (TOP.scan !== jobId) topLoad();
+});
+
+/* Onglet « Changements » : tout ce dont la taille a changé depuis l'analyse précédente, en liste à plat sur tout le scan
+   (même source que la colonne « Évolution » de l'Explorateur : tailles de l'analyse précédente du même dossier). */
+const CHG = { key: "", seq: 0, rows: [], total: 0, status: "all", res: null, timer: 0 };
+const sgnFmt = (d) => (d > 0 ? "+" : d < 0 ? "−" : "") + sizeFmt(Math.abs(d));
+function chgBadge(r) {
+  if (r.prev == null) return `<span class="evo evo-new" title="Absent de l’analyse précédente">nouveau ${esc(sizeFmt(r.size))}</span>`;
+  const d = r.size - r.prev,
+    pct = pctFmt(d, r.prev);
+  return `<span class="evo ${d > 0 ? "evo-up" : "evo-down"}${d > 100 * 1048576 ? " big" : ""}" title="${esc(sizeFmt(r.prev))} → ${esc(sizeFmt(r.size))}${pct ? " (" + (d > 0 ? "+" : "−") + pct + ")" : ""}">${d > 0 ? "▲ +" : "▼ −"}${esc(sizeFmt(Math.abs(d)))}</span>`;
+}
+async function chgLoad(more = false) {
+  const seq = ++CHG.seq;
+  if (!jobId) {
+    CHG.res = null;
+    CHG.rows = [];
+    CHG.total = 0;
+    return chgRender();
+  }
+  const body = {
+    scan_id: jobId,
+    status: CHG.status,
+    what: $("chgWhat").value,
+    min_delta: Number($("chgMin").value) || 0,
+    sort: $("chgSort").value,
+    q: $("chgQ").value.trim(),
+    hide_system: hideSys(),
+    limit: 200,
+    offset: more ? CHG.rows.length : 0,
+    skip_summary: more || undefined,
+  };
+  try {
+    const res = await post("/api/changes", body);
+    if (seq !== CHG.seq) return;
+    CHG.key = jobId + "|" + datasetStamp;
+    if (more && CHG.res) res.summary = CHG.res.summary;
+    CHG.res = res;
+    CHG.total = res.total;
+    CHG.rows = more ? CHG.rows.concat(res.rows) : res.rows;
+    chgRender();
+  } catch (e) {
+    if (seq === CHG.seq) toast(e.message);
+  }
+}
+function chgRender() {
+  const res = CHG.res,
+    sm = res?.available ? res.summary : null,
+    n = (v) => (v || 0).toLocaleString("fr-FR"),
+    set = (id, v) => ($(id).textContent = v);
+  set("chgNAll", sm ? n(sm.up.count + sm.down.count + sm.new.count) : "—");
+  set("chgBAll", sm ? "net " + sgnFmt(sm.up.bytes - sm.down.bytes + sm.new.bytes) : "");
+  set("chgNUp", sm ? n(sm.up.count) : "—");
+  set("chgBUp", sm ? "+" + sizeFmt(sm.up.bytes) : "");
+  set("chgNDown", sm ? n(sm.down.count) : "—");
+  set("chgBDown", sm ? "−" + sizeFmt(sm.down.bytes) : "");
+  set("chgNNew", sm ? n(sm.new.count) : "—");
+  set("chgBNew", sm ? "+" + sizeFmt(sm.new.bytes) : "");
+  document.querySelectorAll("#chgCards .clean-card").forEach((b) => {
+    const on = b.dataset.st === CHG.status;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+  const empty = $("chgEmpty");
+  let msg = "";
+  if (!jobId) msg = "<strong>Aucun scan chargé</strong>Choisissez un chemin puis lancez l’analyse.";
+  else if (res && !res.available && res.reason === "running") msg = "<strong>Disponible à la fin du scan</strong>Les tailles de dossiers ne sont calculées qu’à la fin ; la comparaison se fait ensuite.";
+  else if (res && !res.available) msg = "<strong>Pas encore de comparaison</strong>Il faut deux analyses du même dossier : relancez un <b>Nouveau scan</b> ou une <b>Mise à jour rapide</b> pour voir ce qui a changé.";
+  else if (res && !CHG.rows.length) msg = "<strong>Aucun changement</strong>Aucun élément ne correspond à ces filtres.";
+  empty.style.display = msg ? "block" : "none";
+  if (msg) empty.innerHTML = msg;
+  $("chgRows").innerHTML = CHG.rows
+    .map((r, i) => {
+      const dir = r.kind === "Dossier",
+        d = r.prev == null ? null : r.size - r.prev,
+        pct = d && r.prev > 0 ? (d > 0 ? "+" : "−") + pctFmt(d, r.prev) : "—";
+      return `<tr data-i="${i}" tabindex="0"><td><div class="name-cell"><span class="icon">${dir ? "▸" : "◦"}</span><span class="name-text" title="${esc(r.name)}">${esc(r.name)}</span></div></td><td class="evo-cell">${chgBadge(r)}</td><td class="chg-num">${r.prev == null ? "—" : esc(sizeFmt(r.prev))}</td><td class="chg-num">${esc(sizeFmt(r.size))}</td><td class="chg-pct ${d > 0 ? "up" : d < 0 ? "down" : ""}">${pct}</td><td>${esc(r.modified ? r.modified.replace("T", " ") : "—")}</td><td><div class="path-cell" title="${esc(r.path)}">${esc(r.relative)}</div></td></tr>`;
+    })
+    .join("");
+  if (sm) {
+    const c = res,
+      when = dateFmt(c.since),
+      origin = c.kind === "refresh" ? `la dernière mise à jour rapide (état du ${when})` : `l’analyse précédente du ${when}`,
+      rootDelta = sm.root_prev == null ? "" : ` Dossier analysé : ${sgnFmt(sm.root_size - sm.root_prev)} (${sizeFmt(sm.root_prev)} → ${sizeFmt(sm.root_size)}).`;
+    $("chgSummary").textContent = `Comparé à ${origin}.${rootDelta} ${n(CHG.total)} élément(s) correspondent aux filtres.`;
+  } else $("chgSummary").textContent = "Ce qui a grossi, rétréci ou apparu depuis l’analyse précédente du même dossier.";
+  $("chgInfo").textContent = res?.available ? `${n(CHG.rows.length)} sur ${n(CHG.total)} élément(s)` : "0 élément";
+  $("chgMore").hidden = !(res?.available && CHG.rows.length < CHG.total);
+}
+$("chgCards").addEventListener("click", (e) => {
+  const b = e.target.closest(".clean-card");
+  if (!b) return;
+  CHG.status = b.dataset.st;
+  chgLoad();
+});
+["chgWhat", "chgMin", "chgSort"].forEach((id) => $(id).addEventListener("change", () => chgLoad()));
+$("chgQ").addEventListener("input", () => {
+  clearTimeout(CHG.timer);
+  CHG.timer = setTimeout(() => chgLoad(), 250);
+});
+$("chgMore").onclick = () => chgLoad(true);
+async function chgOpen(tr) {
+  const r = tr && CHG.rows[Number(tr.dataset.i)];
+  if (!r) return;
+  document.querySelector('.tab[data-tab="explorer"]').click();
+  await navigateTo(r.kind === "Dossier" ? r.id : r.parent_id, r.kind === "Dossier");
+}
+$("chgRows").addEventListener("click", (e) => chgOpen(e.target.closest("tr[data-i]")));
+$("chgRows").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") chgOpen(e.target.closest("tr[data-i]"));
+});
+$("chgTreemap").onclick = () => {
+  $("tmColor").value = "evo";
+  document.querySelector('.tab[data-tab="treemap"]').click();
+};
+document.querySelector('.tab[data-tab="changes"]').addEventListener("click", () => {
+  if (CHG.key !== jobId + "|" + datasetStamp) chgLoad(); /* l'analyse a changé (autre scan, mise à jour rapide, fin de scan) */
+});
+$("hideSystem").addEventListener("change", () => {
+  if (!$("changesView").hidden) chgLoad();
+  else CHG.key = "";
 });
 
 /* Onglet « Favoris » : liste persistante (localStorage) de dossiers/fichiers choisis via les cases à cocher. */
@@ -3346,7 +3531,7 @@ async function tmLoad(id = TM.id) {
     return;
   }
   try {
-    const res = await post("/api/treemap", { scan_id: jobId, id: id ?? undefined, hide_system: hideSys(), limit: 120 });
+    const res = await post("/api/treemap", { scan_id: jobId, id: id ?? undefined, hide_system: hideSys(), limit: 120, compare: true });
     if (seq !== TM.seq) return;
     TM.scan = jobId;
     TM.id = res.id;
@@ -3360,17 +3545,194 @@ async function tmLoad(id = TM.id) {
     }
   }
 }
-function tmColor(it, max) {
-  if (it.other) return "";
-  if (it.kind === "Dossier") return "#b9803f";
-  if ($("tmColor").value === "size") return colorPalette[Math.min(9, Math.floor((Math.log10(it.size + 1) / Math.log10(max + 1)) * 10))];
-  return hashColor(it.type);
+/* ───────── Couleurs du treemap : dégradés perceptuels (OKLab) ─────────
+   Les couleurs sont interpolées dans OKLab (luminosité perçue régulière, pas de « bande » artificielle) puis ramenées
+   dans le gamut sRVB. Trois modes : type (teinte du type, intensité = taille), taille (dégradé continu à plusieurs
+   teintes), évolution (divergent : orange→rouge = grossi, vert→bleu-vert = rétréci, bleu = nouveau, gris = inchangé).
+   Chaque case reçoit en plus un léger dégradé interne (clair en haut à gauche, plus sombre en bas à droite) et un texte
+   clair ou foncé choisi pour rester lisible (≥ 4,5:1). */
+const OKC = (() => {
+  const lin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4),
+    gam = (c) => (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055),
+    clamp01 = (v) => Math.min(1, Math.max(0, v));
+  const fromHex = (h) => {
+    const n = parseInt(h.slice(1), 16),
+      r = lin(((n >> 16) & 255) / 255),
+      g = lin(((n >> 8) & 255) / 255),
+      b = lin((n & 255) / 255),
+      l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b),
+      m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b),
+      s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+    return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
+  };
+  const linRgb = ([L, a, b]) => {
+    const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3,
+      m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3,
+      s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+    return [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s];
+  };
+  const inGamut = (c) => c.every((v) => v >= -0.0004 && v <= 1.0004);
+  const fit = (lab) => {
+    if (inGamut(linRgb(lab))) return linRgb(lab);
+    let lo = 0,
+      hi = 1; /* réduit la chroma jusqu'à rentrer dans le gamut, sans changer ni la teinte ni la luminosité */
+    for (let i = 0; i < 14; i++) {
+      const k = (lo + hi) / 2;
+      if (inGamut(linRgb([lab[0], lab[1] * k, lab[2] * k]))) lo = k;
+      else hi = k;
+    }
+    return linRgb([lab[0], lab[1] * lo, lab[2] * lo]);
+  };
+  const rgb = (lab) => fit(lab).map((v) => Math.round(clamp01(gam(Math.max(0, v))) * 255)),
+    hex = (lab) => "#" + rgb(lab).map((v) => v.toString(16).padStart(2, "0")).join(""),
+    lch = (L, C, h) => [L, C * Math.cos((h * Math.PI) / 180), C * Math.sin((h * Math.PI) / 180)],
+    toLch = ([L, a, b]) => [L, Math.hypot(a, b), ((Math.atan2(b, a) * 180) / Math.PI + 360) % 360],
+    mix = (p, q, t) => p.map((v, i) => v + (q[i] - v) * t);
+  const ramp = (stops) => {
+    const pts = stops.map(([t, L, C, h]) => [t, lch(L, C, h)]);
+    return (x) => {
+      x = clamp01(x);
+      for (let i = 1; i < pts.length; i++)
+        if (x <= pts[i][0]) {
+          const [t0, p] = pts[i - 1],
+            [t1, q] = pts[i];
+          return mix(p, q, (x - t0) / (t1 - t0 || 1));
+        }
+      return pts[pts.length - 1][1];
+    };
+  };
+  const luminance = ([r, g, b]) => 0.2126 * lin(r / 255) + 0.7152 * lin(g / 255) + 0.0722 * lin(b / 255),
+    contrast = (a, b) => {
+      const x = luminance(a),
+        y = luminance(b);
+      return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+    };
+  return { fromHex, toLch, lch, hex, rgb, ramp, mix, contrast, clamp01 };
+})();
+const TM_INK = [12, 10, 28]; /* #0c0a1c : texte foncé des cases claires */
+const TM_RAMPS = {
+  /* fichiers par taille : crème → or → orange → carmin → prune profond */
+  size: OKC.ramp([[0, 0.93, 0.045, 95], [0.25, 0.84, 0.11, 85], [0.5, 0.7, 0.16, 55], [0.75, 0.53, 0.17, 15], [1, 0.36, 0.13, 330]]),
+  /* dossiers : sable → bronze → brun */
+  dir: OKC.ramp([[0, 0.87, 0.055, 80], [0.5, 0.7, 0.095, 68], [1, 0.5, 0.1, 55]]),
+  up: OKC.ramp([[0, 0.9, 0.07, 75], [0.35, 0.76, 0.16, 58], [0.7, 0.57, 0.19, 28], [1, 0.4, 0.15, 5]]),
+  down: OKC.ramp([[0, 0.91, 0.06, 160], [0.35, 0.77, 0.13, 158], [0.7, 0.58, 0.11, 185], [1, 0.42, 0.08, 220]]),
+  fresh: OKC.ramp([[0, 0.88, 0.05, 250], [0.5, 0.7, 0.11, 255], [1, 0.47, 0.14, 262]]),
+};
+const TM_SAME = OKC.lch(0.91, 0.012, 285);
+/* case : dégradé interne + choix du texte (clair ou foncé). Le texte doit rester lisible (≥ 4,5:1) sur TOUT le dégradé :
+   pour les tons moyens où ni le blanc ni l'encre ne suffisent, on déplace la luminosité de la case du plus petit écart
+   possible (teinte et chroma conservées) jusqu'à ce que l'un des deux soit lisible. */
+function tmPaint(lab) {
+  const ends = (L, a, b) => ({ light: [Math.min(0.97, L + 0.03), a * 0.97, b * 0.97], dark: [Math.max(0.15, L - 0.04), a * 1.02, b * 1.02] }),
+    score = (L, a, b) => {
+      const e = ends(L, a, b);
+      return [OKC.contrast([255, 255, 255], OKC.rgb(e.light)), OKC.contrast(TM_INK, OKC.rgb(e.dark))]; /* pires cas : blanc sur le bout clair, encre sur le bout sombre */
+    };
+  let [L, a, b] = lab;
+  if (Math.max(...score(L, a, b)) < 4.6)
+    for (let k = 1; k <= 40; k++) {
+      if (score(L - k * 0.01, a, b)[0] >= 4.6) {
+        L -= k * 0.01;
+        break;
+      }
+      if (score(L + k * 0.01, a, b)[1] >= 4.6) {
+        L += k * 0.01;
+        break;
+      }
+    }
+  const e = ends(L, a, b),
+    [wl, dk] = score(L, a, b);
+  return { bg: `linear-gradient(145deg,${OKC.hex(e.light)} 0%,${OKC.hex([L, a, b])} 55%,${OKC.hex(e.dark)} 100%)`, ink: dk > wl };
+}
+/* position 0..1 d'une taille parmi celles du dossier : moitié échelle logarithmique, moitié rang (étale bien les couleurs) */
+function tmScale(sizes) {
+  const v = sizes.filter((x) => x > 0).sort((a, b) => a - b),
+    n = v.length;
+  if (!n) return { at: () => 0.5, min: 0, max: 0, n: 0 };
+  const lo = Math.log(v[0]),
+    hi = Math.log(v[n - 1]);
+  return {
+    n,
+    min: v[0],
+    max: v[n - 1],
+    at(s) {
+      if (n === 1 || hi === lo) return 0.5;
+      let i = 0,
+        j = n;
+      while (i < j) {
+        const m = (i + j) >> 1;
+        if (v[m] < s) i = m + 1;
+        else j = m;
+      }
+      return 0.5 * ((Math.log(Math.max(s, v[0])) - lo) / (hi - lo)) + 0.5 * (i / (n - 1));
+    },
+  };
+}
+function tmContext(d, mode) {
+  const rows = d.rows,
+    files = rows.filter((r) => r.kind !== "Dossier"),
+    dirs = rows.filter((r) => r.kind === "Dossier"),
+    ctx = { mode, files: tmScale(files.map((r) => r.size)), dirs: tmScale(dirs.map((r) => r.size)), maxAbs: 1, fresh: tmScale(rows.filter((r) => r.prev == null).map((r) => r.size)), maxUp: 0, maxDown: 0 };
+  if (mode === "evo")
+    for (const r of rows) {
+      if (r.prev == null) continue;
+      const x = r.size - r.prev;
+      ctx.maxUp = Math.max(ctx.maxUp, x);
+      ctx.maxDown = Math.max(ctx.maxDown, -x);
+    }
+  ctx.maxAbs = Math.max(1, ctx.maxUp, ctx.maxDown);
+  if (mode === "type") {
+    const by = new Map();
+    for (const r of files) by.set(r.type, (by.get(r.type) || 0) + r.size);
+    ctx.types = [...by].sort((a, b) => b[1] - a[1]).slice(0, 6);
+  }
+  return ctx;
+}
+function tmLab(it, ctx) {
+  const isDir = it.kind === "Dossier";
+  if (ctx.mode === "evo") {
+    if (it.prev == null) return TM_RAMPS.fresh(0.15 + 0.85 * ctx.fresh.at(it.size));
+    const x = it.size - it.prev;
+    if (!x) return TM_SAME;
+    /* intensité : 70 % taille absolue de la variation (échelle log sur 2,5 décades sous le maximum du dossier, pour bien
+       étaler les couleurs), 30 % variation relative à la taille d'avant */
+    const t = 0.7 * OKC.clamp01(1 + Math.log(Math.abs(x) / ctx.maxAbs) / Math.log(300)) + 0.3 * Math.min(1, Math.abs(x) / Math.max(it.prev, 1));
+    return (x > 0 ? TM_RAMPS.up : TM_RAMPS.down)(0.12 + 0.88 * OKC.clamp01(t));
+  }
+  if (isDir) return TM_RAMPS.dir(ctx.dirs.at(it.size));
+  const t = ctx.files.at(it.size);
+  if (ctx.mode === "size") return TM_RAMPS.size(t);
+  const [L, C, h] = OKC.toLch(OKC.fromHex(hashColor(it.type))); /* même type = même teinte ; plus gros = plus profond et plus saturé */
+  return OKC.lch(Math.min(0.88, Math.max(0.4, L + (0.5 - t) * 0.26)), C * (0.65 + 0.5 * t), h);
+}
+const tmGrad = (fn, from = 0, to = 1, n = 9) => "linear-gradient(90deg," + Array.from({ length: n }, (_, i) => OKC.hex(fn(from + ((to - from) * i) / (n - 1)))).join(",") + ")";
+const tmDelta = (it) => (it.prev == null ? "nouveau" : it.size === it.prev ? "=" : (it.size > it.prev ? "▲ +" : "▼ −") + sizeFmt(Math.abs(it.size - it.prev)));
+function tmLegend(d, ctx, lost) {
+  const bar = (title, fn, lo, hi, a, b) => `<span class="tm-ends" title="${esc(title)}"><span>${esc(a)}</span><i class="tm-ramp" style="background:${tmGrad(fn, lo, hi)}" aria-hidden="true"></i><span>${esc(b)}</span></span>`,
+    sw = (col, txt) => `<span class="tm-sw"><i style="background:${col}" aria-hidden="true"></i>${esc(txt)}</span>`,
+    out = [];
+  if (ctx.mode === "evo") {
+    out.push(`<b>Évolution</b>`);
+    out.push(`<span class="tm-ends"><span>−${esc(sizeFmt(ctx.maxDown))}</span><i class="tm-ramp" style="background:linear-gradient(90deg,${OKC.hex(TM_RAMPS.down(1))},${OKC.hex(TM_RAMPS.down(0.5))},${OKC.hex(TM_RAMPS.down(0.12))},${OKC.hex(TM_SAME)},${OKC.hex(TM_RAMPS.up(0.12))},${OKC.hex(TM_RAMPS.up(0.5))},${OKC.hex(TM_RAMPS.up(1))})" aria-hidden="true"></i><span>+${esc(sizeFmt(ctx.maxUp))}</span></span>`);
+    out.push(sw(OKC.hex(TM_RAMPS.fresh(0.55)), "nouveau"), sw(OKC.hex(TM_SAME), "inchangé"));
+    out.push(`<span class="muted">vert = a rétréci · orange/rouge = a grossi · plus c’est foncé, plus la variation est forte</span>`);
+  } else {
+    if (lost) out.push(`<span class="muted">Aucune analyse précédente à comparer : couleurs par taille.</span>`);
+    if (ctx.mode === "type") {
+      out.push(`<b>Types</b>`, ...ctx.types.map(([t]) => sw(hashColor(t), t)));
+      out.push(`<span class="muted">couleur plus profonde = fichier plus gros</span>`);
+    } else if (ctx.files.n) out.push(`<b>Fichiers</b>`, bar("Du plus petit au plus gros fichier de ce dossier", TM_RAMPS.size, 0, 1, sizeFmt(ctx.files.min), sizeFmt(ctx.files.max)));
+    if (ctx.dirs.n) out.push(`<b>Dossiers</b>`, bar("Du plus petit au plus gros dossier de ce dossier", TM_RAMPS.dir, 0, 1, sizeFmt(ctx.dirs.min), sizeFmt(ctx.dirs.max)));
+  }
+  return out.join("");
 }
 function tmRender() {
   const d = TM.data,
     box = $("tmBox"),
     empty = $("tmEmpty");
   document.querySelectorAll(".tm-note").forEach((n) => n.remove());
+  $("tmLegend").innerHTML = "";
   TM.cells = [];
   if (!d || d.id == null) {
     box.innerHTML = "";
@@ -3399,18 +3761,27 @@ function tmRender() {
   box.style.display = "block";
   const W = box.clientWidth,
     H = box.clientHeight,
-    max = Math.max(1, ...d.rows.map((r) => r.size)),
     gap = 0;
+  const want = $("tmColor").value,
+    mode = want === "evo" && !d.cmp ? "size" : want,
+    ctx = tmContext(d, mode);
+  $("tmLegend").innerHTML = tmLegend(d, ctx, want === "evo" && !d.cmp);
   const lay = tmSquarify(items, 0, 0, W, H);
   TM.cells = lay;
   box.innerHTML = lay
     .map((c, i) => {
       const it = c.it,
-        bg = it.other ? "" : `background:${tmColor(it, max)};`,
+        paint = it.other ? null : tmPaint(tmLab(it, ctx)),
+        bg = paint ? `background:${paint.bg};` : "",
         pct = d.self_size ? (it.size / d.self_size) * 100 : 0,
         label = c.w > 54 && c.h > 22 ? `<b>${esc(it.name)}</b>` : "",
-        sub = c.w > 54 && c.h > 38 ? `<small>${sizeFmt(it.size)} · ${pct < 0.1 ? "<0,1" : pct.toFixed(1).replace(".", ",")} %</small>` : "";
-      return `<div class="tm-cell${it.kind === "Dossier" ? " dir" : ""}${it.other ? " other" : ""}" data-i="${i}" style="${bg}left:${c.x + gap}px;top:${c.y + gap}px;width:${Math.max(0, c.w - gap)}px;height:${Math.max(0, c.h - gap)}px">${label}${sub}</div>`;
+        sub =
+          c.w > 54 && c.h > 38
+            ? mode === "evo" && !it.other
+              ? `<small>${esc(tmDelta(it))} · ${sizeFmt(it.size)}</small>`
+              : `<small>${sizeFmt(it.size)} · ${pct < 0.1 ? "<0,1" : pct.toFixed(1).replace(".", ",")} %</small>`
+            : "";
+      return `<div class="tm-cell${it.kind === "Dossier" ? " dir" : ""}${it.other ? " other" : ""}${paint?.ink ? " dk" : ""}" data-i="${i}" style="${bg}left:${c.x + gap}px;top:${c.y + gap}px;width:${Math.max(0, c.w - gap)}px;height:${Math.max(0, c.h - gap)}px">${label}${sub}</div>`;
     })
     .join("");
   const nd = d.rows.filter((r) => r.kind === "Dossier").length;
@@ -3442,7 +3813,7 @@ $("tmBox").addEventListener("mousemove", (e) => {
     pct = TM.data.self_size ? (it.size / TM.data.self_size) * 100 : 0;
   tip.innerHTML = it.other
     ? `<b>${esc(it.name)}</b><br>${sizeFmt(it.size)} · ${pct.toFixed(1).replace(".", ",")} % du dossier`
-    : `<b>${esc(it.name)}</b><br>${sizeFmt(it.size)} · ${pct.toFixed(1).replace(".", ",")} % du dossier<br><span>${esc(it.kind)} · ${esc(it.type)}${it.modified ? " · " + esc(it.modified) : ""}</span>${it.kind === "Dossier" ? "<br><span>Clic : ouvrir ce dossier</span>" : ""}`;
+    : `<b>${esc(it.name)}</b><br>${sizeFmt(it.size)} · ${pct.toFixed(1).replace(".", ",")} % du dossier<br><span>${esc(it.kind)} · ${esc(it.type)}${it.modified ? " · " + esc(it.modified) : ""}</span>${TM.data.cmp ? `<br><span>Évolution : ${esc(it.prev == null ? "nouveau" : tmDelta(it) + " (" + sizeFmt(it.prev) + " → " + sizeFmt(it.size) + ")")}</span>` : ""}${it.kind === "Dossier" ? "<br><span>Clic : ouvrir ce dossier</span>" : ""}`;
   tip.hidden = false;
   tip.style.left = Math.min(e.clientX + 14, innerWidth - 380) + "px";
   tip.style.top = Math.min(e.clientY + 16, innerHeight - 90) + "px";

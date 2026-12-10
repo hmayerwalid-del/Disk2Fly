@@ -168,6 +168,103 @@ class ClairTest(unittest.TestCase):
         for hook in ('data-sort="delta"', "function evoCell", "function updateCmpNote", 'id="cmpNote"', "compare: true"):
             self.assertIn(hook, html, f"élément manquant : {hook}")
 
+    # ───────────── onglet « Changements » et couleurs d'évolution du treemap ─────────────
+    def changes(self, sid, **extra):
+        status, res = self.api("POST", "/api/changes", {"scan_id": sid, **extra})
+        self.assertEqual(status, 200, res)
+        return res
+
+    def test_changes_unavailable_until_a_second_analysis(self):
+        root = self.make_tree("chg_none")
+        sid = self.scan(root)
+        res = self.changes(sid)
+        self.assertFalse(res["available"])
+        self.assertEqual(res["reason"], "none")
+        self.assertEqual(res["rows"], [])
+        self.assertEqual(self.api("POST", "/api/changes", {"scan_id": 99999})[0], 404)
+
+    def test_changes_list_filters_sort_and_summary(self):
+        root = self.make_tree("chg_full")
+        self.scan(root)
+        (root / "keep" / "h.txt").write_text("c" * 1000)             # grossit  (+998)
+        (root / "dataX1" / "g.txt").write_text("")                   # rétrécit (−4)
+        (root / "nouveau").mkdir()
+        (root / "nouveau" / "n.bin").write_bytes(b"n" * 500)         # nouveau
+        sid = self.scan(root)
+        res = self.changes(sid)
+        self.assertTrue(res["available"])
+        self.assertEqual(res["kind"], "scan")
+        sm = res["summary"]                                           # fichiers seulement : pas de double compte
+        self.assertEqual((sm["up"]["count"], sm["up"]["bytes"]), (1, 998))
+        self.assertEqual((sm["down"]["count"], sm["down"]["bytes"]), (1, 4))
+        self.assertEqual((sm["new"]["count"], sm["new"]["bytes"]), (1, 500))
+        self.assertEqual(sm["same"], 3)
+        self.assertEqual(sm["dirs_changed"], 3)                       # keep, dataX1, nouveau
+        self.assertEqual(sm["root_size"] - sm["root_prev"], 998 - 4 + 500)
+        names = lambda r: [x["name"] for x in r["rows"]]
+        self.assertEqual(names(res), ["keep", "h.txt", "nouveau", "n.bin", "dataX1", "g.txt"])   # plus forte hausse d'abord
+        self.assertEqual(res["total"], 6)
+        # un élément inchangé n'apparaît jamais
+        self.assertNotIn("data_1", names(res))
+        self.assertEqual(names(self.changes(sid, status="up")), ["keep", "h.txt"])
+        self.assertEqual(names(self.changes(sid, status="down")), ["dataX1", "g.txt"])
+        self.assertEqual(names(self.changes(sid, status="new")), ["nouveau", "n.bin"])
+        self.assertEqual(names(self.changes(sid, what="files")), ["h.txt", "n.bin", "g.txt"])
+        self.assertEqual(names(self.changes(sid, what="dirs")), ["keep", "nouveau", "dataX1"])
+        self.assertEqual(names(self.changes(sid, what="files", status="up", min_delta=999)), [])
+        self.assertEqual(names(self.changes(sid, what="files", min_delta=400)), ["h.txt", "n.bin"])
+        self.assertEqual(names(self.changes(sid, what="files", sort="delta_asc")), ["g.txt", "n.bin", "h.txt"])
+        self.assertEqual(names(self.changes(sid, what="files", sort="path")), ["g.txt", "h.txt", "n.bin"])
+        self.assertEqual(names(self.changes(sid, what="files", sort="size")), ["h.txt", "n.bin", "g.txt"])
+        self.assertEqual(names(self.changes(sid, q="ext:bin")), ["n.bin"])      # même langage de recherche que l'Explorateur
+        # pagination ; les pages suivantes n'ont pas besoin de recalculer le résumé
+        page = self.changes(sid, what="files", limit=2, offset=2, skip_summary=True)
+        self.assertEqual((names(page), page["total"], page["summary"]), (["g.txt"], 3, None))
+        # chaque ligne porte la taille d'avant et le chemin de son dossier
+        row = {x["name"]: x for x in res["rows"]}["h.txt"]
+        self.assertEqual((row["prev"], row["size"]), (2, 1000))
+        self.assertIsNone({x["name"]: x for x in res["rows"]}["n.bin"]["prev"])
+        self.assertTrue(row["path"].endswith(os.sep.join(["keep", "h.txt"])))
+        self.assertEqual(row["parent_id"], {x["name"]: x for x in res["rows"]}["keep"]["id"])
+        # requêtes malveillantes : jamais d'erreur 500
+        self.assertEqual(self.api("POST", "/api/changes", {"scan_id": sid, "q": "x') OR 1=1 --", "sort": "1;DROP TABLE entries", "status": "'"})[0], 200)
+
+    def test_changes_after_quick_refresh(self):
+        root = self.make_tree("chg_refresh")
+        sid = self.scan(root)
+        (root / "keep" / "h.txt").write_text("c" * 300)
+        (root / "ajout.txt").write_text("z" * 40)
+        self.assertEqual(self.scan(root, "/api/refresh"), sid)
+        res = self.changes(sid, what="files")
+        self.assertEqual(res["kind"], "refresh")
+        self.assertEqual([x["name"] for x in res["rows"]], ["h.txt", "ajout.txt"])
+
+    def test_treemap_gives_previous_sizes_only_when_asked(self):
+        root = self.make_tree("chg_treemap")
+        sid1 = self.scan(root)
+        _, first = self.api("POST", "/api/treemap", {"scan_id": sid1, "compare": True})
+        self.assertIsNone(first["cmp"])                                # premier scan : rien à comparer
+        (root / "keep" / "h.txt").write_text("c" * 1000)
+        (root / "nouveau").mkdir()
+        (root / "nouveau" / "n.bin").write_bytes(b"n" * 500)
+        sid2 = self.scan(root)
+        _, res = self.api("POST", "/api/treemap", {"scan_id": sid2, "compare": True})
+        by = {r["name"]: r for r in res["rows"]}
+        self.assertEqual(res["cmp"]["kind"], "scan")
+        self.assertEqual(by["keep"]["prev"], 52)
+        self.assertIsNone(by["nouveau"]["prev"])
+        self.assertEqual(by["data_1"]["prev"], by["data_1"]["size"])
+        _, plain = self.api("POST", "/api/treemap", {"scan_id": sid2})
+        self.assertIsNone(plain["cmp"])
+        self.assertNotIn("prev", plain["rows"][0])
+
+    def test_changes_and_treemap_colors_hooks_in_interface(self):
+        html = (Path(app.__file__).parent / "index.html").read_text(encoding="utf-8")
+        for hook in ('id="changesView"', 'data-tab="changes"', "/api/changes", "function chgLoad", "function chgRender",
+                     'id="tmLegend"', 'value="evo"', "const OKC", "function tmPaint", "function tmLab", "function tmLegend",
+                     "compare: true"):
+            self.assertIn(hook, html, f"élément manquant : {hook}")
+
     def test_row_context_menu_hooks_in_interface(self):
         html = (Path(app.__file__).parent / "index.html").read_text(encoding="utf-8")
         for hook in ('data-act="${act}"', "function openRowMenu", "function compareRowDuplicates", "function copyText",
