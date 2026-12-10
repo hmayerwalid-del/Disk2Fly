@@ -41,18 +41,23 @@
 ---
 
 ### 1.2 Amélioration visuelle du dashboard
-**Statut** : 🔄 **En cours**  
-**Durée estimée** : 1h  
+**Statut** : ⏸️ **En pause** (Fichiers créés, intégration HTML à finaliser)  
+**Durée estimée** : 1h (reste 30 min)  
 **Description** : 
 - Réorganiser les statistiques existantes
 - Améliorer la lisibilité des graphiques
 - Ajouter des indicateurs visuels pour l'espace libre
 
-**Tâches** :
-- [ ] Ajouter un indicateur circulaire "Capacité/Libre" au-dessus des stats
-- [ ] Top 10 dossiers volumineux (réutiliser données existantes de /api/top)
-- [ ] Améliorer les couleurs des graphiques existants (extensions, par mois, etc.)
-- [ ] Ajouter un graphique en anneau (donut chart) pour l'espace disque
+**Fichiers créés** :
+- ✅ `dashboard.js` - Module de graphiques (donut, top folders, extensions)
+- ✅ Route `/api/disk_info` existante dans app.py
+
+**Reste à faire** :
+- [ ] Intégrer dashboard.js dans index.html (<script src="dashboard.js"></script>)
+- [ ] Ajouter conteneurs HTML (#diskUsageChart, #topFoldersChart)
+- [ ] Déclencher les graphiques après chargement d'un scan
+
+**Note** : Workflow initial échoué (limite d'usage). Implémentation manuelle en cours.
 
 ---
 

@@ -36,6 +36,38 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+# Import des optimisations
+try:
+    from optimizations import (
+        is_system_path_cached, get_cache_stats, clear_cache,
+        get_optimal_worker_count, set_process_priority_low,
+        set_thread_priority_low, throttle, configure_throttling,
+        should_skip_directory, safe_stat, is_path_accessible,
+        move_to_trash_universal, get_platform_info, normalize_path,
+        get_root_drives, format_bytes, format_duration
+    )
+    OPTIMIZATIONS_ENABLED = True
+except ImportError:
+    # Fallback si optimizations.py n'est pas disponible
+    OPTIMIZATIONS_ENABLED = False
+    def is_system_path_cached(path): return False
+    def get_cache_stats(): return {}
+    def clear_cache(): pass
+    def get_optimal_worker_count(): return min(8, max(4, os.cpu_count() or 4))
+    def set_process_priority_low(): pass
+    def set_thread_priority_low(): pass
+    def throttle(): pass
+    def configure_throttling(*args, **kwargs): pass
+    def should_skip_directory(name, path, parent_sys=False): return name.lower() in SKIP_NAMES
+    def safe_stat(path, follow_symlinks=False): return os.stat(path, follow_symlinks=follow_symlinks)
+    def is_path_accessible(path, retry=2): return True
+    def move_to_trash_universal(paths): return {"moved": [], "errors": [{"error": "Optimizations not available"}]}
+    def get_platform_info(): return {"system": sys.platform}
+    def normalize_path(path): return os.path.normpath(os.path.abspath(path))
+    def get_root_drives(): return []
+    def format_bytes(size): return f"{size} bytes"
+    def format_duration(secs): return f"{secs:.1f}s"
+
 HERE = Path(__file__).resolve().parent
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("CLAIR_PORT", "8765"))
@@ -335,22 +367,47 @@ def scan_dir(job: Job, path: str, parent_sys: bool = False):
     rows, errors, message = [], 0, ""
     top = os.path.dirname(path) == path
     excluded = job.excluder
+    
+    # Throttling adaptatif (optimisation #1)
+    if OPTIMIZATIONS_ENABLED:
+        throttle()
+    
     try:
         with os.scandir(path) as it:
             for entry in it:
                 if job.paused.is_set() or job.cancel.is_set():
                     return {"aborted": True}
                 try:
-                    st = entry.stat(follow_symlinks=False)
+                    # Utiliser safe_stat pour gérer les accès refusés (optimisation #1)
+                    if OPTIMIZATIONS_ENABLED:
+                        st = safe_stat(entry.path, follow_symlinks=False)
+                        if st is None:
+                            errors += 1
+                            continue
+                    else:
+                        st = entry.stat(follow_symlinks=False)
+                    
                     mode = st.st_mode
                     attrs = getattr(st, "st_file_attributes", 0)
                     is_dir = stat.S_ISDIR(mode)
                     name = entry.name
                     if not name.isascii():
                         name = name.encode("utf-8", "replace").decode("utf-8")   # surrogats isolés (Windows)
-                    if stat.S_ISLNK(mode) or (is_dir and (attrs & 0x400 or name.casefold() in SKIP_NAMES)):
-                        continue                                  # liens et jonctions : pas de l'espace disque
-                    sys_flag = parent_sys or bool(attrs & 0x4) or (top and name.casefold() in SYSTEM_NAMES)
+                    
+                    # Vérification étendue des dossiers à skip (optimisation #1)
+                    if stat.S_ISLNK(mode):
+                        continue
+                    if is_dir and (attrs & 0x400 or name.casefold() in SKIP_NAMES):
+                        continue
+                    if OPTIMIZATIONS_ENABLED and is_dir and should_skip_directory(name, entry.path, parent_sys):
+                        continue
+                    
+                    # Utiliser le cache pour les vérifications système (optimisation #1)
+                    if OPTIMIZATIONS_ENABLED and (attrs & 0x4):
+                        sys_flag = is_system_path_cached(entry.path)
+                    else:
+                        sys_flag = parent_sys or bool(attrs & 0x4) or (top and name.casefold() in SYSTEM_NAMES)
+                    
                     size = 0 if is_dir else st.st_size
                     mt = int(st.st_mtime)
                     if excluded and excluded(entry.path, name, is_dir, sys_flag, size, mt):

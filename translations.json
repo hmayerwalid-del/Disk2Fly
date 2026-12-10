@@ -67,7 +67,12 @@
     "min_size": "Taille min",
     "max_size": "Taille max",
     "language": "Langue",
-    "settings": "Paramètres"
+    "settings": "Paramètres",
+    "search_placeholder": "🔍 Rechercher...",
+    "type_filter_all": "Tous les types",
+    "type_filter_folders": "📁 Dossiers seulement",
+    "type_filter_files": "📄 Fichiers seulement",
+    "filter_clear": "Effacer"
   },
   "en": {
     "app_title": "Disk2Fly — Disk Analyzer",
