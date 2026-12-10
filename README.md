@@ -1,4 +1,4 @@
-# Clair — Analyseur de disque (version 2)
+# Disk2Fly — Analyseur de disque (version 2)
 
 Application web **locale** pour explorer un disque ou un dossier et voir ce qui occupe la place.
 Python 3.10+ (bibliothèque standard uniquement, SQLite ≥ 3.25), aucune connexion Internet.
