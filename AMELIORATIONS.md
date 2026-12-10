@@ -18,23 +18,30 @@
 
 ## ✅ Phase 1 : Améliorations rapides (en cours)
 
-### 1.1 Multilingue de base 🔄
-**Statut** : 🔄 **En cours** (Workflow lancé)  
-**Durée estimée** : 30 min  
-**Description** : Ajouter support français/anglais/arabe avec sélecteur de langue
+### 1.1 Multilingue de base ✅
+**Statut** : ✅ **Terminé**  
+**Durée réelle** : 35 min  
+**Description** : Support complet français/anglais/arabe avec sélecteur de langue
 
 **Fichiers créés/modifiés** :
-- ✅ `translations.json` - Dictionnaires FR/EN/AR créé
-- ✅ `i18n.js` - Moteur de traduction côté client créé
+- ✅ `translations.json` - Dictionnaires FR/EN/AR (60+ clés)
+- ✅ `i18n.js` - Moteur de traduction avec détection auto et support RTL
 - ✅ `app.py` - Route API `/api/translations` ajoutée
-- 🔄 `index.html` - Intégration du sélecteur (workflow en cours)
+- ✅ `index.html` - Sélecteur de langue intégré + attributs data-i18n
 
-**Workflow** : `wf_96875953a795d7b4` - integrate-i18n-html
+**Fonctionnalités** :
+- Détection automatique de la langue du navigateur
+- Sélecteur dans le header avec drapeaux 🇫🇷 🇬🇧 🇸🇦
+- Stockage de la préférence (localStorage)
+- Support RTL complet pour l'arabe
+- Traduction instantanée sans rechargement
+
+**Workflow** : `wf_96875953a795d7b4` - integrate-i18n-html ✅
 
 ---
 
 ### 1.2 Amélioration visuelle du dashboard
-**Statut** : 🔜 **À faire**  
+**Statut** : 🔄 **En cours**  
 **Durée estimée** : 1h  
 **Description** : 
 - Réorganiser les statistiques existantes
@@ -42,9 +49,10 @@
 - Ajouter des indicateurs visuels pour l'espace libre
 
 **Tâches** :
-- [ ] Ajouter un indicateur circulaire "Capacité/Libre"
-- [ ] Top 10 dossiers volumineux (réutiliser données existantes)
-- [ ] Améliorer les couleurs des graphiques
+- [ ] Ajouter un indicateur circulaire "Capacité/Libre" au-dessus des stats
+- [ ] Top 10 dossiers volumineux (réutiliser données existantes de /api/top)
+- [ ] Améliorer les couleurs des graphiques existants (extensions, par mois, etc.)
+- [ ] Ajouter un graphique en anneau (donut chart) pour l'espace disque
 
 ---
 
@@ -323,11 +331,11 @@
 
 | Phase | Tâches totales | Terminées | En cours | Progression |
 |-------|---------------|-----------|----------|-------------|
-| Phase 1 : Rapide | 5 | 1 | 0 | █░░░░░░░░░ 20% |
+| Phase 1 : Rapide | 5 | 1 | 1 | ███░░░░░░░ 30% |
 | Phase 2 : Fonctionnalités | 4 | 0 | 0 | ░░░░░░░░░░ 0% |
 | Phase 3 : Moteur | 5 | 0 | 0 | ░░░░░░░░░░ 0% |
 | Phase 4 : Distribution | 5 | 0 | 0 | ░░░░░░░░░░ 0% |
-| **TOTAL** | **19** | **1** | **0** | **█░░░░░░░░░ 5%** |
+| **TOTAL** | **19** | **1** | **1** | ██░░░░░░░░ 15%** |
 
 ---
 
@@ -374,4 +382,6 @@
 
 ---
 
-**Dernière mise à jour** : 2025-01-23 - Début Phase 1
+**Dernière mise à jour** : 2025-01-23 
+- ✅ Phase 1.1 : Multilingue terminé
+- 🔄 Phase 1.2 : Dashboard amélioré (workflow en cours)

@@ -1210,6 +1210,26 @@ def api_dupmembers(data: dict) -> dict:
                                       "modified": fmt_ts(r[4]), "path": r[5]} for r in rows]}
 
 
+def api_disk_info(data: dict) -> dict:
+    """Informations sur l'espace disque total/libre pour le disque scanné."""
+    sid = parse_sid(data.get("scan_id"))
+    with closing(connect()) as db:
+        scan = db.execute("SELECT root FROM scans WHERE id=?", (sid,)).fetchone()
+        if not scan:
+            raise ApiError(404, "Analyse introuvable")
+        root = scan["root"]
+        try:
+            usage = shutil.disk_usage(root)
+            return {
+                "total": usage.total,
+                "used": usage.used,
+                "free": usage.free,
+                "percent": round(usage.used / usage.total * 100, 1) if usage.total > 0 else 0
+            }
+        except (OSError, ValueError):
+            return {"error": "Impossible d'obtenir les informations du disque"}
+
+
 def api_top(data: dict) -> dict:
     """Classement des plus gros fichiers et dossiers de toute l'analyse (racine exclue), sans navigation."""
     sid = parse_sid(data.get("scan_id"))
@@ -1966,6 +1986,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(api_resolve(data))
         elif route == "/api/top":
             self.send_json(api_top(data))
+        elif route == "/api/disk_info":
+            self.send_json(api_disk_info(data))
         elif route == "/api/treemap":
             self.send_json(api_treemap(data))
         elif route == "/api/changes":

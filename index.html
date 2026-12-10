@@ -570,7 +570,7 @@ html:root body .toolbar{scrollbar-width:auto}
 <details class="exclude-panel" id="excludePanel"><summary><span>Exclusions du scan</span><small>Dossiers multiples · extensions · dates · tailles</small></summary><div class="exclude-groups"><section class="exclude-block"><h4>Chemins et types</h4><div class="field"><div class="exclude-label-row"><label>Dossiers / chemins à ignorer</label><button class="exclude-add" id="addFolderExclude" type="button">＋ Ajouter</button></div><div id="folderExcludeList" class="folder-exclude-list"></div><p class="exclude-help">Un dossier ignoré entraîne l’exclusion de tout son contenu. Saisissez un chemin ou un motif par ligne.</p></div><div class="field extension-field"><label>Extensions à ignorer</label><input id="excludeExtensions" placeholder="tmp ; log ; bak"></div><label class="checkline exclude-system"><input id="excludeSystem" type="checkbox"> Ignorer les éléments système</label></section><section class="exclude-block"><h4>Période et taille</h4><div class="exclude-subgroup"><label class="exclude-group-label">Exclure les fichiers modifiés entre</label><div class="grid2"><input id="excludeDateFrom" type="date" aria-label="Date de début à exclure"><input id="excludeDateTo" type="date" aria-label="Date de fin à exclure"></div></div><div class="exclude-subgroup"><label class="exclude-group-label">Ignorer les fichiers hors de cette taille</label><div class="size-stack"><div class="size-field"><input id="excludeMinSize" type="number" min="0" step="any" inputmode="decimal" placeholder="Minimum"><select id="excludeMinSizeUnit" aria-label="Unité"><option value="1">octets</option><option value="1024">Ko</option><option value="1048576" selected>Mo</option><option value="1073741824">Go</option><option value="1099511627776">To</option></select></div><div class="size-field"><input id="excludeMaxSize" type="number" min="0" step="any" inputmode="decimal" placeholder="Maximum"><select id="excludeMaxSizeUnit" aria-label="Unité"><option value="1">octets</option><option value="1024">Ko</option><option value="1048576" selected>Mo</option><option value="1073741824">Go</option><option value="1099511627776">To</option></select></div></div></div><p class="exclude-help">Les limites de taille définissent la plage conservée. Les règles sont enregistrées avec le scan et reprises automatiquement.</p></section></div></details>
 <div id="resumeNotice" class="resume-notice" hidden><span><b>Scan incomplet sauvegardé</b><small id="resumeText">Vous pouvez reprendre là où il s’est arrêté.</small></span><button class="primary" id="resumeBtn">Reprendre le scan</button></div>
 <section class="stats"><div class="card stat accent-a"><small>Fichiers</small><strong id="statFiles">—</strong></div><div class="card stat accent-b"><small>Dossiers</small><strong id="statFolders">—</strong></div><div class="card stat accent-c"><small>Espace total</small><strong id="statSize">—</strong></div><div class="card stat accent-d"><small>Dans la vue</small><strong id="statShown">—</strong></div></section>
-<div class="tabs" role="tablist" aria-label="Pages statistiques"><button class="tab active" data-tab="explorer" role="tab" id="tab-explorer" aria-controls="explorerView" aria-selected="true" tabindex="0" data-i18n="explorer">Explorateur</button><button class="tab" data-tab="duplicates" role="tab" id="tab-duplicates" aria-controls="duplicatesView" aria-selected="false" tabindex="-1">Doublons</button><button class="tab" data-tab="cleanup" role="tab" id="tab-cleanup" aria-controls="cleanupView" aria-selected="false" tabindex="-1">Nettoyage</button><button class="tab" data-tab="top" role="tab" id="tab-top" aria-controls="topView" aria-selected="false" tabindex="-1">Plus gros éléments</button><button class="tab" data-tab="changes" role="tab" id="tab-changes" aria-controls="changesView" aria-selected="false" tabindex="-1">Changements</button><button class="tab" data-tab="treemap" role="tab" id="tab-treemap" aria-controls="treemapView" aria-selected="false" tabindex="-1">Treemap</button><button class="tab" data-tab="extensions" role="tab" id="tab-extensions" aria-controls="extensionsView" aria-selected="false" tabindex="-1">Extensions</button><button class="tab" data-tab="owners" role="tab" id="tab-owners" aria-controls="ownersView" aria-selected="false" tabindex="-1">Système / utilisateur</button><button class="tab" data-tab="periods" role="tab" id="tab-periods" aria-controls="periodsView" aria-selected="false" tabindex="-1">Par période</button><button class="tab" data-tab="sizes" role="tab" id="tab-sizes" aria-controls="sizesView" aria-selected="false" tabindex="-1">Par taille</button><button class="tab" data-tab="favorites" role="tab" id="tab-favorites" aria-controls="favoritesView" aria-selected="false" tabindex="-1">★ Favoris <span class="fav-count" id="favTabCount" hidden>0</span></button></div>
+<div class="tabs" role="tablist" aria-label="Pages statistiques"><button class="tab active" data-tab="explorer" role="tab" id="tab-explorer" aria-controls="explorerView" aria-selected="true" tabindex="0" data-i18n="explorer">Explorateur</button><button class="tab" data-tab="dashboard" role="tab" id="tab-dashboard" aria-controls="dashboardView" aria-selected="false" tabindex="-1">📊 Dashboard</button><button class="tab" data-tab="duplicates" role="tab" id="tab-duplicates" aria-controls="duplicatesView" aria-selected="false" tabindex="-1">Doublons</button><button class="tab" data-tab="cleanup" role="tab" id="tab-cleanup" aria-controls="cleanupView" aria-selected="false" tabindex="-1">Nettoyage</button><button class="tab" data-tab="top" role="tab" id="tab-top" aria-controls="topView" aria-selected="false" tabindex="-1">Plus gros éléments</button><button class="tab" data-tab="changes" role="tab" id="tab-changes" aria-controls="changesView" aria-selected="false" tabindex="-1">Changements</button><button class="tab" data-tab="treemap" role="tab" id="tab-treemap" aria-controls="treemapView" aria-selected="false" tabindex="-1">Treemap</button><button class="tab" data-tab="extensions" role="tab" id="tab-extensions" aria-controls="extensionsView" aria-selected="false" tabindex="-1">Extensions</button><button class="tab" data-tab="owners" role="tab" id="tab-owners" aria-controls="ownersView" aria-selected="false" tabindex="-1">Système / utilisateur</button><button class="tab" data-tab="periods" role="tab" id="tab-periods" aria-controls="periodsView" aria-selected="false" tabindex="-1">Par période</button><button class="tab" data-tab="sizes" role="tab" id="tab-sizes" aria-controls="sizesView" aria-selected="false" tabindex="-1">Par taille</button><button class="tab" data-tab="favorites" role="tab" id="tab-favorites" aria-controls="favoritesView" aria-selected="false" tabindex="-1">★ Favoris <span class="fav-count" id="favTabCount" hidden>0</span></button></div>
 <section id="explorerView" class="layout tab-view" role="tabpanel" aria-labelledby="tab-explorer"><aside class="card filters" id="filtersPanel" tabindex="-1"><h3 class="card-title" data-i18n="filters">Filtres <button class="secondary" id="resetFilters" style="padding:5px 8px;font-size:10px">Réinitialiser</button></h3>
 <div class="field saved-filters"><label>FILTRES ENREGISTRÉS</label><div class="sf-row"><select id="savedFilters" aria-label="Filtres enregistrés"><option value="">— Filtres enregistrés —</option></select><button type="button" class="secondary" id="sfDelete" title="Supprimer le filtre choisi" aria-label="Supprimer le filtre choisi" disabled>✕</button></div><div class="sf-row"><input id="sfName" placeholder="Nom, ex. Vidéos &gt; 500 Mo" maxlength="60" aria-label="Nom du filtre"><button type="button" class="secondary" id="sfSave" title="Enregistrer la recherche, la taille, la date et le type actuels">Enregistrer</button></div></div>
 <div class="field"><label for="search">RECHERCHE RAPIDE</label><input id="search" placeholder="ext:pdf -chemin:cache taille:>10Mo"><div class="query-help">Mots libres · ext:pdf · chemin:docs · taille:&gt;10Mo · date:2025 · -ext:tmp</div></div>
@@ -589,6 +589,13 @@ html:root body .toolbar{scrollbar-width:auto}
 <div class="card table-card" id="listCard"><div class="open-bar" id="openBar" aria-hidden="true"></div><div class="open-note" id="openNote" role="status" aria-live="polite"></div><div class="sr-only" id="resultLive" role="status" aria-live="polite" aria-atomic="true"></div><div class="live-chip" id="liveChip" role="status" aria-live="off" hidden></div><div class="cmp-note" id="cmpNote" role="status" hidden></div><div class="table-scroll"><table><thead><tr><th style="width:30px"></th><th class="sortable" data-sort="name">Nom</th><th class="sortable" data-sort="size">Taille</th><th title="Part de la taille du dossier ouvert">Part</th><th class="sortable" data-sort="delta" title="Ce qui a changé depuis l’analyse précédente du même dossier (disponible dès la 2ᵉ analyse ou après une mise à jour rapide)">Évolution</th><th class="sortable" data-sort="type">Type</th><th class="sortable" data-sort="owner">Catégorie</th><th class="sortable" data-sort="created">Création</th><th class="sortable" data-sort="modified">Modifié</th><th class="sortable" data-sort="path">Chemin</th></tr></thead><tbody id="rows"></tbody></table><div class="empty" id="empty"><strong>Aucun scan chargé</strong>Choisissez un chemin puis lancez l’analyse.</div></div><div class="pager"><span id="pageInfo">0 élément</span><div><button class="secondary" id="pagePrev">← Précédent</button><button class="secondary" id="pageNext">Suivant →</button></div></div></div></div></div>
 <div class="card" style="padding:13px 15px;margin-top:11px"><h3 class="card-title" style="margin-bottom:9px">Tri multi-critère <button class="secondary" id="addSort" style="padding:5px 8px;font-size:11px">+ Ajouter un critère</button></h3><div class="sort-box" id="sortBox"></div></div>
 </div></section>
+<section id="dashboardView" class="tab-view stats-page" role="tabpanel" aria-labelledby="tab-dashboard" hidden>
+<div class="page-heading"><div><span class="eyebrow">Vue d'ensemble</span><h2>Dashboard</h2><p>Visualisation de l'espace disque et des dossiers volumineux</p></div></div>
+<div class="stats-grid">
+<article class="card chart-card" style="grid-column: span 2;"><h3>Espace disque</h3><div id="diskSpaceChart" style="display:flex;align-items:center;gap:24px;padding:12px 0;"><canvas id="diskCanvas" width="200" height="200" aria-label="Graphique en anneau de l'espace disque"></canvas><div id="diskLegend" style="flex:1;"></div></div></article>
+</div>
+<div style="margin-top:12px;"><article class="card chart-card"><h3>Top 10 des dossiers volumineux</h3><div id="topFoldersChart" class="bars"></div></article></div>
+</section>
 <section id="duplicatesView" class="tab-view stats-page" role="tabpanel" aria-labelledby="tab-duplicates" hidden>
 <div class="page-heading"><div><span class="eyebrow">Nettoyage</span><h2>Fichiers en doublon</h2><p id="dupSummary">Choisissez les critères puis lancez la recherche.</p></div></div>
 <div class="card dup-controls">
@@ -2071,6 +2078,100 @@ async function updateSummary(id) {
     }
   } catch (_) {}
 }
+async function loadDashboard(id) {
+  if (!id) return;
+  try {
+    const [diskInfo, topData] = await Promise.all([
+      post("/api/disk_info", { scan_id: id }),
+      post("/api/top", { scan_id: id, kind: "dirs", limit: 10 })
+    ]);
+    renderDiskSpace(diskInfo);
+    renderTopFolders(topData);
+  } catch (err) {
+    console.error("Erreur chargement dashboard:", err);
+  }
+}
+function renderDiskSpace(data) {
+  if (data.error || !data.total) {
+    $("diskSpaceChart").innerHTML = '<p class="muted">Informations indisponibles</p>';
+    return;
+  }
+  const canvas = $("diskCanvas");
+  const ctx = canvas.getContext("2d");
+  const centerX = 100, centerY = 100, radius = 85, lineWidth = 35;
+  
+  ctx.clearRect(0, 0, 200, 200);
+  
+  // Fond (libre)
+  ctx.beginPath();
+  ctx.arc(centerX, centerY, radius, 0, 2 * Math.PI);
+  ctx.lineWidth = lineWidth;
+  ctx.strokeStyle = "#e8f5f0";
+  ctx.stroke();
+  
+  // Utilisé
+  const usedAngle = (data.used / data.total) * 2 * Math.PI;
+  ctx.beginPath();
+  ctx.arc(centerX, centerY, radius, -Math.PI / 2, -Math.PI / 2 + usedAngle);
+  ctx.lineWidth = lineWidth;
+  ctx.strokeStyle = data.percent > 90 ? "#d78d4a" : data.percent > 75 ? "#e2a35e" : "#58a27c";
+  ctx.lineCap = "round";
+  ctx.stroke();
+  
+  // Texte central
+  ctx.font = "bold 28px 'Trebuchet MS', sans-serif";
+  ctx.fillStyle = "#17152b";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(data.percent + "%", centerX, centerY - 8);
+  ctx.font = "12px 'Trebuchet MS', sans-serif";
+  ctx.fillStyle = "#60647a";
+  ctx.fillText("utilisé", centerX, centerY + 12);
+  
+  // Légende
+  $("diskLegend").innerHTML = `
+    <div style="display:grid;gap:14px;">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <div style="width:16px;height:16px;border-radius:3px;background:${data.percent > 90 ? '#d78d4a' : data.percent > 75 ? '#e2a35e' : '#58a27c'};"></div>
+        <div>
+          <div style="font-size:12px;color:#60647a;">Utilisé</div>
+          <div style="font-size:18px;font-weight:700;color:#17152b;">${sizeFmt(data.used)}</div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <div style="width:16px;height:16px;border-radius:3px;background:#e8f5f0;"></div>
+        <div>
+          <div style="font-size:12px;color:#60647a;">Libre</div>
+          <div style="font-size:18px;font-weight:700;color:#17152b;">${sizeFmt(data.free)}</div>
+        </div>
+      </div>
+      <div style="padding-top:8px;border-top:1px solid #d5d0e7;">
+        <div style="font-size:11px;color:#60647a;">Capacité totale</div>
+        <div style="font-size:16px;font-weight:700;color:#17152b;">${sizeFmt(data.total)}</div>
+      </div>
+    </div>
+  `;
+}
+function renderTopFolders(data) {
+  const container = $("topFoldersChart");
+  if (!data.rows || !data.rows.length) {
+    container.innerHTML = '<div class="empty"><strong>Aucun dossier</strong></div>';
+    return;
+  }
+  const max = Math.max(...data.rows.map(r => r.size), 1);
+  container.innerHTML = data.rows.slice(0, 10).map(item => {
+    const pct = (item.size / max * 100).toFixed(1);
+    return `
+      <div class="bar-row">
+        <span class="bar-name" title="${esc(item.path)}">${esc(item.name)}</span>
+        <div class="bar-track">
+          <div class="bar-fill" style="width:${Math.max(1, pct)}%;background:linear-gradient(90deg,#a4373a,#813b92 58%,#3d9e88);"></div>
+        </div>
+        <span class="bar-value">${sizeFmt(item.size)}</span>
+      </div>
+    `;
+  }).join("");
+}
 async function refreshScans(selectId) {
   const list = await getJson("/api/scans");
   if (!Array.isArray(list)) throw Error("Réponse inattendue du serveur pour la liste des analyses.");
@@ -2171,6 +2272,11 @@ async function updateProgress(id) {
   $("statFiles").textContent = files.toLocaleString("fr-FR");
   $("statFolders").textContent = (meta.folders || 0).toLocaleString("fr-FR");
   $("statSize").textContent = sizeFmt(meta.bytes || 0);
+  
+  // Afficher les stats de refresh si disponibles
+  if (meta.mode === 'refresh' && typeof updateRefreshStats === 'function') {
+    updateRefreshStats(meta);
+  }
   $("progress").style.display = "block";
   $("progressText").textContent =
     meta.status === "paused" ? "Scan en pause" : meta.mode === "refresh" ? "Mise à jour rapide et silencieuse" : "Scan du disque en cours";
@@ -2228,6 +2334,12 @@ async function monitorScan(id, silent = false) {
       $("resumeNotice").hidden = true;
       $("progressText").textContent = meta.mode === "refresh" ? "Mise à jour terminée" : "Scan enregistré";
       await refreshScans(id);
+      
+      // Afficher le récapitulatif de refresh si applicable
+      if (meta.mode === 'refresh' && meta.refresh_stats && typeof showRefreshSummary === 'function') {
+        showRefreshSummary(meta.refresh_stats, meta.files);
+      }
+      
       if (!silent) toast("Scan enregistré pour consultation ultérieure");
     } else if (meta.status === "interrupted") {
       showResume(meta);
@@ -4632,5 +4744,6 @@ document.querySelector('.tab[data-tab="duplicates"]').addEventListener("click", 
   }
 })();
 </script>
+<script src="media/refresh-stats-ui.js"></script>
 </body>
 </html>
