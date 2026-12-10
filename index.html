@@ -453,6 +453,21 @@ html:root body button.secondary:not(.danger){border-color:var(--btn-border)}
 /* chevron ▾ / ▸ de l'arbre : gris-vert #87948c = 2,4:1 sur le fond de l'arbre */
 html:root body .tt{color:var(--muted)}
 /* glyphe de repère de taille ▁▂▃▅▇█ : assombri à 70 % (comme le texte de la pastille, à 85 %) ; le palier reste lisible à la couleur */
+
+/* ── rattrapage palette héritée (audit de contraste) ── */
+/* étoile favoris : gris clair #c7cdc5 (1,5:1) → gris foncé (≥ 4,5:1) */
+html:root body .fav-star{color:#696d6a}
+/* étoile favoris active : or #dba41f → or foncé (≥ 4,5:1) */
+html:root body .fav-star.is-fav{color:#9a6f00}
+html:root body .fav-star:hover{color:#6d5500}
+/* badge TRAITEMENT LOCAL : renforcer le vert */
+html:root body .local{color:#056648}
+/* boutons danger : texte OK, mais bordures trop claires (#efd6d6, #e9a3a3) → renforcer (≥ 3:1) */
+html:root body button.danger,html:root body button.secondary.danger{border-color:#c97676}
+/* menu contextuel danger */
+html:root body .ctx-item.danger{color:#a43030}
+/* pastille nombre favoris : contraste déjà correct (#e3a62e sur blanc = 3,2:1 pour texte large), renforcer bordure si besoin */
+html:root body .fav-count{background:#d19620;border:1px solid #a67100}
 html:root body .szm{color:color-mix(in srgb,var(--c,#8a948e) 70%,#000)}
 
 /* barre d'outils de l'Explorateur : une seule ligne défilante rognait « Emplacement » et « Supprimer » sous ~1440 px ; on passe à la ligne */
@@ -540,17 +555,23 @@ html:root body .toolbar{scrollbar-width:auto}
 }
 /* barre de scan sur petit écran : 5 colonnes à texte insécable débordaient de la page dès ~500 px */
 @media (max-width:760px){.scan-card{grid-template-columns:repeat(2,minmax(0,1fr))}.scan-card .path-input{grid-column:1/-1}.scan-card .primary,.scan-card .secondary{min-width:0;white-space:normal}}
+.lang-selector{display:inline-flex;align-items:center;gap:5px;margin-left:12px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer;font-size:11px}
 </style>
+<script src="i18n.js"></script>
 </head>
 <body><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="fiHalf" x1="0" x2="1" y1="0" y2="0"><stop offset="50%" stop-color="#d9a13d"/><stop offset="50%" stop-color="#fff"/></linearGradient></defs></svg><main class="shell">
-<header class="top"><div class="brand"><div class="logo">CL</div><div><h1>CLAIR / DISQUE</h1><p>Exploration locale de fichiers</p></div></div><span class="local">● TRAITEMENT LOCAL</span></header>
+<header class="top"><div class="brand"><div class="logo">CL</div><div><h1 data-i18n="app_title">CLAIR / DISQUE</h1><p data-i18n="app_subtitle">Exploration locale de fichiers</p></div></div><span class="local" data-i18n="local_mode">● TRAITEMENT LOCAL</span><select class="lang-selector" id="langSelector">
+<option value="fr">🇫🇷 Français</option>
+<option value="en">🇬🇧 English</option>
+<option value="ar">🇸🇦 العربية</option>
+</select></header>
 <section class="hero"><span class="ds" aria-hidden="true">CL</span><div><div class="eyebrow">Exploration locale</div><h2>Votre disque, en clair.</h2><p>Analyse enregistrée automatiquement · reprise possible après interruption.</p></div><select id="savedScans" class="saved-select" aria-label="Analyses enregistrées"><option value="">Analyses enregistrées…</option></select></section>
-<section class="scan-card"><input class="path-input" id="rootPath" list="pathHistory" autocomplete="off" value="C:\\" placeholder="Lecteur ou dossier, ex. C:\\Users"><datalist id="pathHistory"></datalist><button class="primary" id="scanBtn">Nouveau scan <span>→</span></button><button class="secondary refresh-btn" id="refreshBtn">↻ Mise à jour rapide</button><button class="secondary pause-scan" id="scanControl" disabled>⏸ Pause</button><button class="secondary danger" id="stopBtn" disabled title="Arrêter définitivement le scan (reprise possible)">⏹ Arrêter</button><div id="progress" class="progress-wrap" style="width:100%;flex-basis:100%"><div class="progress-meta"><span id="progressText">En attente d’un scan</span><span id="progressNum">—</span></div><div class="bar"><i id="progressBar"></i></div><div class="live-stats"><span>Fichiers <b id="liveFiles">0</b></span><span>Dossiers <b id="liveFolders">0</b></span><span>Volume parcouru <b id="liveBytes">0 o</b></span><span>Vitesse <b id="liveSpeed">—</b></span><span id="liveState">Prêt</span></div><div class="live-path" id="liveCurrent"></div></div></section>
+<section class="scan-card"><input class="path-input" id="rootPath" list="pathHistory" autocomplete="off" value="C:\\" placeholder="Lecteur ou dossier, ex. C:\\Users"><datalist id="pathHistory"></datalist><button class="primary" id="scanBtn" data-i18n="start_scan">Nouveau scan <span>→</span></button><button class="secondary refresh-btn" id="refreshBtn" data-i18n="refresh">↻ Mise à jour rapide</button><button class="secondary pause-scan" id="scanControl" data-i18n="pause" disabled>⏸ Pause</button><button class="secondary danger" id="stopBtn" data-i18n="stop" disabled title="Arrêter définitivement le scan (reprise possible)">⏹ Arrêter</button><div id="progress" class="progress-wrap" style="width:100%;flex-basis:100%"><div class="progress-meta"><span id="progressText">En attente d’un scan</span><span id="progressNum">—</span></div><div class="bar"><i id="progressBar"></i></div><div class="live-stats"><span>Fichiers <b id="liveFiles">0</b></span><span>Dossiers <b id="liveFolders">0</b></span><span>Volume parcouru <b id="liveBytes">0 o</b></span><span>Vitesse <b id="liveSpeed">—</b></span><span id="liveState">Prêt</span></div><div class="live-path" id="liveCurrent"></div></div></section>
 <details class="exclude-panel" id="excludePanel"><summary><span>Exclusions du scan</span><small>Dossiers multiples · extensions · dates · tailles</small></summary><div class="exclude-groups"><section class="exclude-block"><h4>Chemins et types</h4><div class="field"><div class="exclude-label-row"><label>Dossiers / chemins à ignorer</label><button class="exclude-add" id="addFolderExclude" type="button">＋ Ajouter</button></div><div id="folderExcludeList" class="folder-exclude-list"></div><p class="exclude-help">Un dossier ignoré entraîne l’exclusion de tout son contenu. Saisissez un chemin ou un motif par ligne.</p></div><div class="field extension-field"><label>Extensions à ignorer</label><input id="excludeExtensions" placeholder="tmp ; log ; bak"></div><label class="checkline exclude-system"><input id="excludeSystem" type="checkbox"> Ignorer les éléments système</label></section><section class="exclude-block"><h4>Période et taille</h4><div class="exclude-subgroup"><label class="exclude-group-label">Exclure les fichiers modifiés entre</label><div class="grid2"><input id="excludeDateFrom" type="date" aria-label="Date de début à exclure"><input id="excludeDateTo" type="date" aria-label="Date de fin à exclure"></div></div><div class="exclude-subgroup"><label class="exclude-group-label">Ignorer les fichiers hors de cette taille</label><div class="size-stack"><div class="size-field"><input id="excludeMinSize" type="number" min="0" step="any" inputmode="decimal" placeholder="Minimum"><select id="excludeMinSizeUnit" aria-label="Unité"><option value="1">octets</option><option value="1024">Ko</option><option value="1048576" selected>Mo</option><option value="1073741824">Go</option><option value="1099511627776">To</option></select></div><div class="size-field"><input id="excludeMaxSize" type="number" min="0" step="any" inputmode="decimal" placeholder="Maximum"><select id="excludeMaxSizeUnit" aria-label="Unité"><option value="1">octets</option><option value="1024">Ko</option><option value="1048576" selected>Mo</option><option value="1073741824">Go</option><option value="1099511627776">To</option></select></div></div></div><p class="exclude-help">Les limites de taille définissent la plage conservée. Les règles sont enregistrées avec le scan et reprises automatiquement.</p></section></div></details>
 <div id="resumeNotice" class="resume-notice" hidden><span><b>Scan incomplet sauvegardé</b><small id="resumeText">Vous pouvez reprendre là où il s’est arrêté.</small></span><button class="primary" id="resumeBtn">Reprendre le scan</button></div>
 <section class="stats"><div class="card stat accent-a"><small>Fichiers</small><strong id="statFiles">—</strong></div><div class="card stat accent-b"><small>Dossiers</small><strong id="statFolders">—</strong></div><div class="card stat accent-c"><small>Espace total</small><strong id="statSize">—</strong></div><div class="card stat accent-d"><small>Dans la vue</small><strong id="statShown">—</strong></div></section>
-<div class="tabs" role="tablist" aria-label="Pages statistiques"><button class="tab active" data-tab="explorer" role="tab" id="tab-explorer" aria-controls="explorerView" aria-selected="true" tabindex="0">Explorateur</button><button class="tab" data-tab="duplicates" role="tab" id="tab-duplicates" aria-controls="duplicatesView" aria-selected="false" tabindex="-1">Doublons</button><button class="tab" data-tab="cleanup" role="tab" id="tab-cleanup" aria-controls="cleanupView" aria-selected="false" tabindex="-1">Nettoyage</button><button class="tab" data-tab="top" role="tab" id="tab-top" aria-controls="topView" aria-selected="false" tabindex="-1">Plus gros éléments</button><button class="tab" data-tab="changes" role="tab" id="tab-changes" aria-controls="changesView" aria-selected="false" tabindex="-1">Changements</button><button class="tab" data-tab="treemap" role="tab" id="tab-treemap" aria-controls="treemapView" aria-selected="false" tabindex="-1">Treemap</button><button class="tab" data-tab="extensions" role="tab" id="tab-extensions" aria-controls="extensionsView" aria-selected="false" tabindex="-1">Extensions</button><button class="tab" data-tab="owners" role="tab" id="tab-owners" aria-controls="ownersView" aria-selected="false" tabindex="-1">Système / utilisateur</button><button class="tab" data-tab="periods" role="tab" id="tab-periods" aria-controls="periodsView" aria-selected="false" tabindex="-1">Par période</button><button class="tab" data-tab="sizes" role="tab" id="tab-sizes" aria-controls="sizesView" aria-selected="false" tabindex="-1">Par taille</button><button class="tab" data-tab="favorites" role="tab" id="tab-favorites" aria-controls="favoritesView" aria-selected="false" tabindex="-1">★ Favoris <span class="fav-count" id="favTabCount" hidden>0</span></button></div>
-<section id="explorerView" class="layout tab-view" role="tabpanel" aria-labelledby="tab-explorer"><aside class="card filters" id="filtersPanel" tabindex="-1"><h3 class="card-title">Filtres <button class="secondary" id="resetFilters" style="padding:5px 8px;font-size:10px">Réinitialiser</button></h3>
+<div class="tabs" role="tablist" aria-label="Pages statistiques"><button class="tab active" data-tab="explorer" role="tab" id="tab-explorer" aria-controls="explorerView" aria-selected="true" tabindex="0" data-i18n="explorer">Explorateur</button><button class="tab" data-tab="duplicates" role="tab" id="tab-duplicates" aria-controls="duplicatesView" aria-selected="false" tabindex="-1">Doublons</button><button class="tab" data-tab="cleanup" role="tab" id="tab-cleanup" aria-controls="cleanupView" aria-selected="false" tabindex="-1">Nettoyage</button><button class="tab" data-tab="top" role="tab" id="tab-top" aria-controls="topView" aria-selected="false" tabindex="-1">Plus gros éléments</button><button class="tab" data-tab="changes" role="tab" id="tab-changes" aria-controls="changesView" aria-selected="false" tabindex="-1">Changements</button><button class="tab" data-tab="treemap" role="tab" id="tab-treemap" aria-controls="treemapView" aria-selected="false" tabindex="-1">Treemap</button><button class="tab" data-tab="extensions" role="tab" id="tab-extensions" aria-controls="extensionsView" aria-selected="false" tabindex="-1">Extensions</button><button class="tab" data-tab="owners" role="tab" id="tab-owners" aria-controls="ownersView" aria-selected="false" tabindex="-1">Système / utilisateur</button><button class="tab" data-tab="periods" role="tab" id="tab-periods" aria-controls="periodsView" aria-selected="false" tabindex="-1">Par période</button><button class="tab" data-tab="sizes" role="tab" id="tab-sizes" aria-controls="sizesView" aria-selected="false" tabindex="-1">Par taille</button><button class="tab" data-tab="favorites" role="tab" id="tab-favorites" aria-controls="favoritesView" aria-selected="false" tabindex="-1">★ Favoris <span class="fav-count" id="favTabCount" hidden>0</span></button></div>
+<section id="explorerView" class="layout tab-view" role="tabpanel" aria-labelledby="tab-explorer"><aside class="card filters" id="filtersPanel" tabindex="-1"><h3 class="card-title" data-i18n="filters">Filtres <button class="secondary" id="resetFilters" style="padding:5px 8px;font-size:10px">Réinitialiser</button></h3>
 <div class="field saved-filters"><label>FILTRES ENREGISTRÉS</label><div class="sf-row"><select id="savedFilters" aria-label="Filtres enregistrés"><option value="">— Filtres enregistrés —</option></select><button type="button" class="secondary" id="sfDelete" title="Supprimer le filtre choisi" aria-label="Supprimer le filtre choisi" disabled>✕</button></div><div class="sf-row"><input id="sfName" placeholder="Nom, ex. Vidéos &gt; 500 Mo" maxlength="60" aria-label="Nom du filtre"><button type="button" class="secondary" id="sfSave" title="Enregistrer la recherche, la taille, la date et le type actuels">Enregistrer</button></div></div>
 <div class="field"><label for="search">RECHERCHE RAPIDE</label><input id="search" placeholder="ext:pdf -chemin:cache taille:>10Mo"><div class="query-help">Mots libres · ext:pdf · chemin:docs · taille:&gt;10Mo · date:2025 · -ext:tmp</div></div>
 <div class="field"><label>TAILLE MIN / MAX</label><div class="size-stack"><div class="size-field"><input id="minSize" aria-label="Taille minimum" type="number" min="0" step="any" inputmode="decimal" placeholder="Minimum"><select id="minSizeUnit" aria-label="Unité de la taille minimum"><option value="1">octets</option><option value="1024">Ko</option><option value="1048576" selected>Mo</option><option value="1073741824">Go</option><option value="1099511627776">To</option></select></div><div class="size-field"><input id="maxSize" aria-label="Taille maximum" type="number" min="0" step="any" inputmode="decimal" placeholder="Maximum"><select id="maxSizeUnit" aria-label="Unité de la taille maximum"><option value="1">octets</option><option value="1024">Ko</option><option value="1048576" selected>Mo</option><option value="1073741824">Go</option><option value="1099511627776">To</option></select></div></div></div>
@@ -4127,6 +4148,19 @@ function initFiltersDrawer() {
   $("filtersToggle").addEventListener("click", () => setDrawerOpen(!$("filtersPanel").classList.contains("is-open")));
   $("filtersScrim").addEventListener("click", () => setDrawerOpen(false));
   $("filtersClose").addEventListener("click", () => setDrawerOpen(false));
+  /* ── swipe left pour fermer le tiroir (écran tactile) ── */
+  (() => {
+    const panel = $('filtersPanel');
+    let x0 = null, t0 = null;
+    panel.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; t0 = Date.now(); }, { passive: true });
+    panel.addEventListener('touchmove', e => { if (x0 !== null && panel.scrollLeft === 0 && e.touches[0].clientX < x0) e.preventDefault(); }, { passive: false });
+    panel.addEventListener('touchend', e => {
+      if (x0 === null || !panel.classList.contains('is-open')) return;
+      const dx = e.changedTouches[0].clientX - x0, dt = Date.now() - t0;
+      if (dx < -60 && dt < 400 && panel.scrollLeft === 0) setDrawerOpen(false);
+      x0 = null; t0 = null;
+    }, { passive: true });
+  })();
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && $("filtersPanel").classList.contains("is-open") && !document.querySelector(".modal.show")) {
       e.preventDefault();
@@ -4159,6 +4193,35 @@ function initFiltersDrawer() {
   setDrawerOpen(false, { restoreFocus: false });
 }
 initFiltersDrawer();
+
+/* ── raccourcis clavier globaux ── */
+document.addEventListener('keydown', e => {
+  const target = e.target, inField = target.matches('input, textarea, select, [contenteditable]');
+  /* / : focus recherche rapide (si pas déjà dans un champ) */
+  if (e.key === '/' && !inField && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    e.preventDefault();
+    const search = $('search');
+    if (DRAWER_MQ.matches && !$('filtersPanel').classList.contains('is-open')) setDrawerOpen(true, { noFocus: true });
+    setTimeout(() => search.focus(), DRAWER_MQ.matches ? 220 : 0);
+  }
+  /* f : ouvrir/fermer le tiroir de filtres (< 1100 px) */
+  if (e.key === 'f' && !inField && !e.ctrlKey && !e.metaKey && !e.altKey && DRAWER_MQ.matches) {
+    e.preventDefault();
+    setDrawerOpen(!$('filtersPanel').classList.contains('is-open'));
+  }
+  /* ? : afficher l'aide (modale ou toast listant les raccourcis) */
+  if (e.key === '?' && !inField && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    e.preventDefault();
+    showToast('Raccourcis : / recherche · f filtres (mobile) · ? aide · Échap fermer');
+  }
+});
+/* indications visuelles sous les champs concernés */
+(() => {
+  const hint = document.createElement('small');
+  hint.style.cssText = 'display:block;margin-top:4px;color:var(--muted);font-size:10px';
+  hint.textContent = 'Raccourci : /';
+  $('search').parentNode.append(hint);
+})();
 renderFilterChips();
 (() => {
   const mq = matchMedia("(max-width:760px)"),
@@ -4531,4 +4594,22 @@ document.querySelector('.tab[data-tab="duplicates"]').addEventListener("click", 
   }
 });
 
-</script></body></html>
+</script>
+<script>
+(async function() {
+  const i18n = new I18n();
+  await i18n.load();
+  i18n.translatePage();
+  
+  const selector = document.getElementById('langSelector');
+  if (selector) {
+    selector.value = i18n.currentLang;
+    selector.addEventListener('change', (e) => {
+      i18n.setLanguage(e.target.value);
+      i18n.translatePage();
+    });
+  }
+})();
+</script>
+</body>
+</html>
