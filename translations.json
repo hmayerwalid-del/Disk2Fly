@@ -142,7 +142,12 @@
     "min_size": "Min size",
     "max_size": "Max size",
     "language": "Language",
-    "settings": "Settings"
+    "settings": "Settings",
+    "search_placeholder": "🔍 Search...",
+    "type_filter_all": "All types",
+    "type_filter_folders": "📁 Folders only",
+    "type_filter_files": "📄 Files only",
+    "filter_clear": "Clear"
   },
   "ar": {
     "app_title": "Disk2Fly — محلل القرص",
@@ -212,6 +217,11 @@
     "min_size": "الحجم الأدنى",
     "max_size": "الحجم الأقصى",
     "language": "اللغة",
-    "settings": "الإعدادات"
+    "settings": "الإعدادات",
+    "search_placeholder": "🔍 بحث...",
+    "type_filter_all": "كل الأنواع",
+    "type_filter_folders": "📁 المجلدات فقط",
+    "type_filter_files": "📄 الملفات فقط",
+    "filter_clear": "مسح"
   }
 }

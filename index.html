@@ -370,8 +370,22 @@ tbody tr.kbd{outline:2px solid var(--v1)}
 .toolbar{flex-wrap:nowrap;gap:4px 5px;padding:5px 8px;margin-bottom:8px;overflow-x:auto;scrollbar-width:thin}
 .toolbar>*{flex:none;white-space:nowrap}
 .toolbar .spacer{flex:1 1 0;min-width:4px}
-.toolbar .secondary{padding:3px 7px;font-size:11px}.toolbar .select-all,.toolbar .count{font-size:12px}.toolbar .color-label{gap:3px}.toolbar select{padding-right:2px}.toolbar .size-legend{gap:2px;margin:0 2px}.toolbar .size-legend span{font-size:11px}@media(max-width:1440px){.size-legend{display:none}}
+.toolbar .secondary{padding:3px 7px;font-size:11px}.toolbar .select-all,.toolbar .count{font-size:12px}.toolbar .color-label{gap:3px}.toolbar select{padding-right:2px}
+/* ── filtre instantané (recherche dans la page courante) ── */
+.instant-filter-wrap{position:relative;display:inline-flex;align-items:center;gap:6px}
+.instant-filter-input{width:200px;padding:5px 10px 5px 8px;border:1px solid var(--line);border-radius:8px;font-size:11px;background:#fff;transition:width .2s,border-color .2s}
+.instant-filter-input:focus{width:260px;border-color:var(--focus-light);outline:none;box-shadow:0 0 0 2px rgba(43,33,143,.1)}
+.instant-filter-input::placeholder{font-size:11px;color:var(--muted)}
+.instant-filter-count{font-size:11px;color:var(--focus-light);font-weight:700;white-space:nowrap}
+@media(max-width:1100px){.instant-filter-wrap{display:none}}.toolbar .size-legend{gap:2px;margin:0 2px}.toolbar .size-legend span{font-size:11px}@media(max-width:1440px){.size-legend{display:none}}
 .toolbar select{padding:2px 6px;font-size:11px;min-height:24px}
+/* ── filtre instantané (recherche dans la page courante) ── */
+.instant-filter-wrap{position:relative;display:inline-flex;align-items:center;gap:6px}
+.instant-filter-input{width:200px;padding:5px 10px 5px 8px;border:1px solid var(--line);border-radius:8px;font-size:11px;background:#fff;transition:width .2s,border-color .2s}
+.instant-filter-input:focus{width:260px;border-color:var(--focus-light);outline:none;box-shadow:0 0 0 2px rgba(43,33,143,.1)}
+.instant-filter-input::placeholder{font-size:11px;color:var(--muted)}
+.instant-filter-count{font-size:11px;color:var(--focus-light);font-weight:700;white-space:nowrap}
+@media(max-width:1100px){.instant-filter-wrap{display:none}}
 .toolbar .color-label{font-size:10px}
 /* filtres : formulaire compact */
 .filters{padding:8px 10px}
@@ -588,7 +602,12 @@ html:root body .toolbar{scrollbar-width:auto}
 <div class="switch-row"><span>Masquer les éléments système</span><input class="switch" type="checkbox" id="hideSystem" aria-label="Masquer les éléments système" checked></div>
 <div style="margin-top:18px"><h3 class="card-title" style="margin-bottom:8px">Recherche de doublons</h3><div class="muted" style="font-size:11px;line-height:1.45">Regrouper les éléments ayant les mêmes valeurs pour chaque critère choisi.</div>
 <label class="checkline"><input type="checkbox" class="dupKey" value="name"> Même nom</label><label class="checkline"><input type="checkbox" class="dupKey" value="size"> Même taille</label><label class="checkline"><input type="checkbox" class="dupKey" value="created"> Même date de création</label><label class="checkline"><input type="checkbox" class="dupKey" value="modified"> Même date de modification</label><label class="checkline"><input type="checkbox" class="dupKey" value="type"> Même type (extension)</label><label class="checkline"><input type="checkbox" class="dupKey" value="owner"> Même catégorie</label><button class="secondary" id="findDuplicates" style="width:100%;margin-top:5px">Rechercher les doublons</button></div>
-<button type="button" class="secondary filters-close" id="filtersClose">Fermer</button></aside><div class="filters-scrim" id="filtersScrim"></div><div class="content"><button type="button" class="secondary filters-toggle" id="filtersToggle" aria-expanded="false" aria-controls="filtersPanel">Filtres <span class="filters-count" id="filtersCount" hidden>0</span></button><div class="active-chips" id="activeChips" role="group" aria-label="Filtres actifs" hidden></div><div class="card toolbar"><label class="select-all"><input type="checkbox" id="selectAll"> Tout sélectionner</label><span class="count" id="selectedCount">0 sélectionné</span><label class="color-label">Couleurs<select id="colorMode"><option value="type">Par type</option><option value="size">Par taille</option><option value="path">Par chemin</option><option value="date">Par date</option></select></label><label class="color-label size-label">Repères de taille<select id="sizeMark"><option value="both">Couleur + symbole</option><option value="color">Couleur</option><option value="symbol">Symbole</option><option value="off">Aucun</option></select></label><span class="size-legend" id="sizeLegend"></span><span class="spacer"></span><button class="secondary" id="favAddBtn" title="Ajouter les éléments cochés à la liste de favoris (raccourci : F)">★ Ajouter aux favoris</button><button class="secondary" id="exportBtn">Exporter</button><button class="secondary" id="openBtn">Emplacement</button><div class="more-wrap" id="moreWrap"><button type="button" class="secondary" id="moreBtn" aria-expanded="false" aria-controls="moreMenu">Plus ⋯</button><div class="more-menu" id="moreMenu" hidden></div></div><button class="secondary danger" id="deleteBtn">Supprimer</button></div>
+<button type="button" class="secondary filters-close" id="filtersClose">Fermer</button></aside><div class="filters-scrim" id="filtersScrim"></div><div class="content"><button type="button" class="secondary filters-toggle" id="filtersToggle" aria-expanded="false" aria-controls="filtersPanel">Filtres <span class="filters-count" id="filtersCount" hidden>0</span></button><div class="active-chips" id="activeChips" role="group" aria-label="Filtres actifs" hidden></div><div class="card toolbar"><label class="select-all"><input type="checkbox" id="selectAll"> Tout sélectionner</label><span class="count" id="selectedCount">0 sélectionné</span>
+<div class="instant-filter-wrap">
+  <input type="text" id="instantFilter" placeholder="🔍 Filtrer la page..." class="instant-filter-input" aria-label="Filtre instantané">
+  <span class="instant-filter-count" id="instantFilterCount" hidden></span>
+</div>
+<label class="color-label">Couleurs<select id="colorMode"><option value="type">Par type</option><option value="size">Par taille</option><option value="path">Par chemin</option><option value="date">Par date</option></select></label><label class="color-label size-label">Repères de taille<select id="sizeMark"><option value="both">Couleur + symbole</option><option value="color">Couleur</option><option value="symbol">Symbole</option><option value="off">Aucun</option></select></label><span class="size-legend" id="sizeLegend"></span><span class="spacer"></span><button class="secondary" id="favAddBtn" title="Ajouter les éléments cochés à la liste de favoris (raccourci : F)">★ Ajouter aux favoris</button><button class="secondary" id="exportBtn">Exporter</button><button class="secondary" id="openBtn">Emplacement</button><div class="more-wrap" id="moreWrap"><button type="button" class="secondary" id="moreBtn" aria-expanded="false" aria-controls="moreMenu">Plus ⋯</button><div class="more-menu" id="moreMenu" hidden></div></div><button class="secondary danger" id="deleteBtn">Supprimer</button></div>
 <div class="sel-bar empty" id="selBar" role="status" aria-live="polite"><div class="sel-info"><span class="sel-main" id="selMain">0 élément</span><span class="sel-detail" id="selDetail">Cochez des lignes, ou utilisez le bouton ci-contre.</span><span class="sel-track" aria-hidden="true"><i id="selFill"></i></span></div><button type="button" class="secondary" id="selAllFiltered" title="Coche tous les éléments qui correspondent aux filtres, sur toutes les pages">Tout cocher dans la vue filtrée</button><button type="button" class="secondary" id="selNone" disabled>Tout décocher</button></div>
 <div class="explorer-split" id="split"><aside class="card tree-card"><div class="tree-head"><span>Dossiers</span><button type="button" class="legend-btn" id="legendBtn" title="Légende des icônes" aria-expanded="false">?</button></div><div class="legend-panel" id="legendPanel"></div><div id="tree" class="tree" role="tree"><div class="muted tree-empty">Aucun scan chargé</div></div></aside><div class="splitter" id="splitter" title="Glisser pour redimensionner"></div><div class="pane"><div class="card pathbar"><button class="secondary" id="backBtn" type="button" title="Aucune adresse précédente" disabled>←</button><button class="secondary" id="fwdBtn" type="button" title="Aucune adresse suivante" disabled>→</button><button class="secondary" id="histBtn" type="button" title="Adresses visitées" aria-haspopup="menu" aria-expanded="false" disabled>▾</button><button class="secondary" id="upBtn" type="button" title="Dossier parent (Retour arrière)" disabled>↑</button><div class="addr" id="addr" title="Cliquer pour saisir ou coller un chemin (Ctrl+L)"><nav class="crumbs" id="curPath" aria-label="Chemin du dossier">—</nav><input class="go-input" id="goInput" hidden spellcheck="false" autocomplete="off" aria-label="Aller à un chemin" placeholder="Coller un chemin puis Entrée"></div><div class="hist-menu" id="histMenu" role="menu" hidden></div></div>
 <div class="card table-card" id="listCard"><div class="open-bar" id="openBar" aria-hidden="true"></div><div class="open-note" id="openNote" role="status" aria-live="polite"></div><div class="sr-only" id="resultLive" role="status" aria-live="polite" aria-atomic="true"></div><div class="live-chip" id="liveChip" role="status" aria-live="off" hidden></div><div class="cmp-note" id="cmpNote" role="status" hidden></div><div class="table-scroll"><table><thead><tr><th style="width:30px"></th><th class="sortable" data-sort="name">Nom</th><th class="sortable" data-sort="size">Taille</th><th title="Part de la taille du dossier ouvert">Part</th><th class="sortable" data-sort="delta" title="Ce qui a changé depuis l’analyse précédente du même dossier (disponible dès la 2ᵉ analyse ou après une mise à jour rapide)">Évolution</th><th class="sortable" data-sort="type">Type</th><th class="sortable" data-sort="owner">Catégorie</th><th class="sortable" data-sort="created">Création</th><th class="sortable" data-sort="modified">Modifié</th><th class="sortable" data-sort="path">Chemin</th></tr></thead><tbody id="rows"></tbody></table><div class="empty" id="empty"><strong>Aucun scan chargé</strong>Choisissez un chemin puis lancez l’analyse.</div></div><div class="pager"><span id="pageInfo">0 élément</span><div><button class="secondary" id="pagePrev">← Précédent</button><button class="secondary" id="pageNext">Suivant →</button></div></div></div></div></div>
@@ -1237,6 +1256,39 @@ function renderRows() {
     } else markCursor();
   };
   body.ondblclick = (e) => e.preventDefault();
+
+  /* ── filtre instantané : masque/affiche les lignes visibles sans recharger ── */
+  applyInstantFilter();
+}
+
+/* Filtre instantané côté client : cache les lignes qui ne correspondent pas */
+let instantFilterDebounce = null;
+function applyInstantFilter() {
+  const input = $('instantFilter');
+  const query = (input.value || '').trim().toLowerCase();
+  const rows = Array.from($('rows').querySelectorAll('tr'));
+  
+  if (!query) {
+    rows.forEach(r => r.style.display = '');
+    $('instantFilterCount').hidden = true;
+    return;
+  }
+  
+  let visibleCount = 0;
+  rows.forEach(row => {
+    const name = row.querySelector('.name-text')?.textContent || '';
+    const path = row.querySelector('.path')?.textContent || '';
+    const type = row.querySelector('.badge')?.textContent || '';
+    const text = (name + ' ' + path + ' ' + type).toLowerCase();
+    const matches = text.includes(query);
+    row.style.display = matches ? '' : 'none';
+    if (matches) visibleCount++;
+  });
+  
+  const countEl = $('instantFilterCount');
+  countEl.hidden = false;
+  countEl.textContent = ` / `;
+
 }
 
 let maxFileSize = 1;
@@ -4358,6 +4410,19 @@ function initFiltersDrawer() {
   setDrawerOpen(false, { restoreFocus: false });
 }
 initFiltersDrawer();
+
+/* ── écouteur du filtre instantané (debounce 300ms) ── */
+$('instantFilter').addEventListener('input', e => {
+  clearTimeout(instantFilterDebounce);
+  instantFilterDebounce = setTimeout(() => applyInstantFilter(), 300);
+});
+$('instantFilter').addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    e.target.value = '';
+    applyInstantFilter();
+    e.target.blur();
+  }
+});
 
 /* ── raccourcis clavier globaux ── */
 document.addEventListener('keydown', e => {
