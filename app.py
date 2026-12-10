@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env python3
+#!/usr/bin/env python3
 """Disk2Fly — analyseur de disque local (serveur HTTP + index SQLite compact).
 
 Principes :
@@ -1452,6 +1452,99 @@ def api_cleanup(data: dict) -> dict:
         return out
 
 
+def api_smart_cleanup(data: dict) -> dict:
+    """Recommandations intelligentes de nettoyage."""
+    sid = parse_sid(data.get("scan_id"))
+    with closing(connect()) as db:
+        scan = db.execute("SELECT root FROM scans WHERE id=?", (sid,)).fetchone()
+        if not scan:
+            raise ApiError(404, "Analyse introuvable")
+        root, paths = scan["root"], dir_paths(db, sid)
+        cutoff = time.time() - 180 * 86400
+        results = []
+        
+        # Caches
+        marks = ",".join("?" * 5)
+        query = f"SELECT id,name,fl,size,ct,mt,parent FROM entries WHERE sid=? AND parent IS NOT NULL AND fl&3=2 AND lower(name) IN ({marks}) AND size >= ?"
+        rows = db.execute(query, (sid, "cache", "caches", ".cache", "webcache", "browsercache", 1 << 20)).fetchall()
+        kept, prefixes = [], []
+        for r in sorted(rows, key=lambda r: paths.get(r[0], "")):
+            path = paths.get(r[0], "")
+            if any(path.startswith(pre) for pre in prefixes):
+                continue
+            prefixes.append(path if path.endswith(os.sep) else path + os.sep)
+            pp = paths.get(r[6], "")
+            kept.append({"id": r[0], "name": r[1], "path": join_path(pp, r[1]), "size": r[3], "modified": fmt_ts(r[5])})
+        if kept:
+            results.append({"key": "caches", "title": "Caches", "count": len(kept), "size": sum(x["size"] for x in kept), "items": kept[:20]})
+        
+        # node_modules
+        rows = db.execute("SELECT id,name,fl,size,ct,mt,parent FROM entries WHERE sid=? AND parent IS NOT NULL AND fl&3=2 AND lower(name)='node_modules' AND size >= ?", (sid, 1 << 20)).fetchall()
+        kept, prefixes = [], []
+        for r in sorted(rows, key=lambda r: paths.get(r[0], "")):
+            path = paths.get(r[0], "")
+            if any(path.startswith(pre) for pre in prefixes):
+                continue
+            prefixes.append(path if path.endswith(os.sep) else path + os.sep)
+            pp = paths.get(r[6], "")
+            kept.append({"id": r[0], "name": r[1], "path": join_path(pp, r[1]), "size": r[3], "modified": fmt_ts(r[5])})
+        if kept:
+            results.append({"key": "node_modules", "title": "Node.js", "count": len(kept), "size": sum(x["size"] for x in kept), "items": kept[:20]})
+        
+        # Git
+        rows = db.execute("SELECT id,name,fl,size,ct,mt,parent FROM entries WHERE sid=? AND parent IS NOT NULL AND fl&3=2 AND lower(name)='.git' AND size >= ?", (sid, 10 << 20)).fetchall()
+        kept = []
+        for r in rows:
+            pp = paths.get(r[6], "")
+            kept.append({"id": r[0], "name": r[1], "path": join_path(pp, r[1]), "size": r[3], "modified": fmt_ts(r[5])})
+        if kept:
+            results.append({"key": "git_repos", "title": "Git (.git)", "count": len(kept), "size": sum(x["size"] for x in kept), "items": kept[:20]})
+        
+        # Python cache
+        rows = db.execute("SELECT id,name,fl,size,ct,mt,parent FROM entries WHERE sid=? AND parent IS NOT NULL AND fl&3=2 AND lower(name)='__pycache__'", (sid,)).fetchall()
+        kept = []
+        for r in rows:
+            pp = paths.get(r[6], "")
+            kept.append({"id": r[0], "name": r[1], "path": join_path(pp, r[1]), "size": r[3], "modified": fmt_ts(r[5])})
+        if kept:
+            results.append({"key": "python_cache", "title": "Python", "count": len(kept), "size": sum(x["size"] for x in kept), "items": kept[:20]})
+        
+        # Installeurs
+        rows = db.execute("SELECT id,name,fl,size,ct,mt,parent FROM entries WHERE sid=? AND parent IS NOT NULL AND fl&3=0 AND size >= ? AND (lower(name) LIKE '%.exe' OR lower(name) LIKE '%.msi') ORDER BY size DESC LIMIT 50", (sid, 100 << 20)).fetchall()
+        kept = []
+        for r in rows:
+            pp = paths.get(r[6], "")
+            kept.append({"id": r[0], "name": r[1], "path": join_path(pp, r[1]), "size": r[3], "modified": fmt_ts(r[5])})
+        if kept:
+            results.append({"key": "installers", "title": "Installeurs 100MB+", "count": len(kept), "size": sum(x["size"] for x in kept), "items": kept[:20]})
+        
+        # Anciens downloads
+        rows = db.execute("SELECT id,name,fl,size,ct,mt,parent FROM entries WHERE sid=? AND parent IS NOT NULL AND fl&3=0 AND size >= ? AND mt IS NOT NULL AND mt > 0 AND mt < ? ORDER BY size DESC LIMIT 50", (sid, 50 << 20, cutoff)).fetchall()
+        kept = []
+        for r in rows:
+            path = paths.get(r[0], "")
+            if "download" not in path.lower():
+                continue
+            pp = paths.get(r[6], "")
+            kept.append({"id": r[0], "name": r[1], "path": join_path(pp, r[1]), "size": r[3], "modified": fmt_ts(r[5])})
+        if kept:
+            results.append({"key": "old_downloads", "title": "Anciens téléchargements 6mo+", "count": len(kept), "size": sum(x["size"] for x in kept), "items": kept[:20]})
+        
+        # Vidéos temp
+        rows = db.execute("SELECT id,name,fl,size,ct,mt,parent FROM entries WHERE sid=? AND parent IS NOT NULL AND fl&3=0 AND size >= ? AND (lower(name) LIKE '%.mp4' OR lower(name) LIKE '%.avi' OR lower(name) LIKE '%.mkv' OR lower(name) LIKE '%.mov') ORDER BY size DESC LIMIT 50", (sid, 10 << 20)).fetchall()
+        kept = []
+        for r in rows:
+            path = paths.get(r[0], "")
+            if not any(x in path.lower() for x in ("temp", "tmp", "cache")):
+                continue
+            pp = paths.get(r[6], "")
+            kept.append({"id": r[0], "name": r[1], "path": join_path(pp, r[1]), "size": r[3], "modified": fmt_ts(r[5])})
+        if kept:
+            results.append({"key": "temp_videos", "title": "Vidéos temporaires", "count": len(kept), "size": sum(x["size"] for x in kept), "items": kept[:20]})
+        
+        return {"recommendations": results, "total_categories": len(results)}
+
+
 def api_treemap(data: dict) -> dict:
     """Contenu d'un dossier pour le treemap : enfants directs par taille décroissante (les plus gros seulement).
 
@@ -2039,6 +2132,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(api_trail(data))
         elif route == "/api/cleanup":
             self.send_json(api_cleanup(data))
+        elif route == "/api/smart_cleanup":
+            self.send_json(api_smart_cleanup(data))
         elif route == "/api/resolve":
             self.send_json(api_resolve(data))
         elif route == "/api/top":
