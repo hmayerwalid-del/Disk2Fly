@@ -688,6 +688,78 @@ class UsageUpdates(BrowserCase):
         self.assertGreaterEqual(contrast("#4a3cc8", "#ece9ff"), 3.0)
 
 
+
+# ───────────── Task 7 : rattrapage palette héritée (audit de contraste) ─────────────
+class HeritageColorContrast(unittest.TestCase):
+    """Vérification statique des correctifs de couleurs héritées (non-violettes)."""
+    def test_fav_star_contrast(self):
+        # étoile favoris (gris foncé, ≥ 4.5:1 sur blanc et fonds clairs)
+        block = final_block()
+        m = re.search(r'\.fav-star\{color:(#[0-9a-fA-F]{6})\}', block)
+        self.assertTrue(m, ".fav-star non trouvée dans le bloc a11y")
+        col = m.group(1).lower()
+        self.assertGreaterEqual(contrast(col, "#ffffff"), 4.5, f"fav-star {col} vs blanc")
+        self.assertGreaterEqual(contrast(col, "#f7f6ff"), 4.5, f"fav-star {col} vs fond clair")
+        # étoile favoris active (or foncé, ≥ 4.5:1)
+        m2 = re.search(r'\.fav-star\.is-fav\{color:(#[0-9a-fA-F]{6})\}', block)
+        self.assertTrue(m2, ".fav-star.is-fav non trouvée")
+        col2 = m2.group(1).lower()
+        self.assertGreaterEqual(contrast(col2, "#ffffff"), 4.5, f"fav-star.is-fav {col2} vs blanc")
+    
+    def test_local_badge_contrast(self):
+        # badge TRAITEMENT LOCAL (vert renforcé, ≥ 4.5:1 sur blanc)
+        block = final_block()
+        m = re.search(r'\.local\{color:(#[0-9a-fA-F]{6})\}', block)
+        self.assertTrue(m, ".local non trouvé dans le bloc a11y")
+        col = m.group(1).lower()
+        self.assertGreaterEqual(contrast(col, "#ffffff"), 4.5, f".local {col} vs blanc")
+    
+    def test_danger_button_border(self):
+        # boutons danger : bordure renforcée (≥ 3:1 pour composant non-texte selon WCAG 2.2)
+        block = final_block()
+        m = re.search(r'button\.danger.*?\{.*?border-color:(#[0-9a-fA-F]{6})', block, re.S)
+        self.assertTrue(m, "button.danger border-color non trouvée")
+        border = m.group(1).lower()
+        self.assertGreaterEqual(contrast(border, "#ffffff"), 3.0, f"danger border {border} vs blanc")
+        # ctx-item.danger : texte renforcé
+        m2 = re.search(r'\.ctx-item\.danger\{color:(#[0-9a-fA-F]{6})\}', block)
+        self.assertTrue(m2, ".ctx-item.danger non trouvé")
+        col = m2.group(1).lower()
+        self.assertGreaterEqual(contrast(col, "#ffffff"), 4.5, f"ctx-item.danger {col} vs blanc")
+
+
+@unittest.skipUnless(HAS_PLAYWRIGHT, "playwright absent")
+class HeritageColorBrowser(BrowserCase):
+    """Tests navigateur pour les corrections de palette héritée."""
+    def test_fav_star_rendered_contrast(self):
+        page = self.open_page(1280)
+        # créer un élément .fav-star temporaire pour lire la couleur calculée
+        col = page.evaluate("""()=>{
+            const btn = document.createElement('button');
+            btn.className = 'fav-star';
+            btn.textContent = '☆';
+            document.body.appendChild(btn);
+            const c = getComputedStyle(btn).color;
+            btn.remove();
+            return c;
+        }""")
+        # convertir rgb(...) en hex et vérifier le ratio
+        col_hex = css_to_hex(col)
+        self.assertGreaterEqual(contrast(col_hex, "#ffffff"), 4.5, 
+                                f".fav-star rendu {col_hex} vs blanc")
+    
+    def test_danger_button_border_rendered(self):
+        page = self.open_page(1280)
+        # bouton #stopBtn (danger) : lire la bordure
+        border_col = page.evaluate("""()=>{
+            const btn = document.getElementById('stopBtn');
+            return getComputedStyle(btn).borderTopColor;
+        }""")
+        border_hex = css_to_hex(border_col)
+        self.assertGreaterEqual(contrast(border_hex, "#ffffff"), 3.0,
+                                f"danger button border {border_hex} vs blanc")
+
+
 if __name__ == "__main__":
     unittest.main()
 

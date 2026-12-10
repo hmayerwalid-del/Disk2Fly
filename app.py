@@ -1923,6 +1923,13 @@ class Handler(BaseHTTPRequestHandler):
         elif route.startswith("/api/summary/"):
             summary = scan_summary(parse_sid(route.rsplit("/", 1)[-1]))
             self.send_json(summary or {"error": "Analyse introuvable"}, 200 if summary else 404)
+        elif route == "/api/translations":
+            translations_path = HERE / "translations.json"
+            if translations_path.exists():
+                translations = json.loads(translations_path.read_text(encoding="utf-8"))
+                self.send_json(translations)
+            else:
+                self.send_json({"error": "Fichier de traductions introuvable"}, 404)
         else:
             raise ApiError(404, "Route inconnue")
 

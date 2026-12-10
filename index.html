@@ -4222,6 +4222,27 @@ document.addEventListener('keydown', e => {
   hint.textContent = 'Raccourci : /';
   $('search').parentNode.append(hint);
 })();
+
+/* ── états vides améliorés (messages contextuels + bouton Réinitialiser) ── */
+function updateEmptyState(emptyId, defaultMsg) {
+  const el = $(emptyId);
+  if (!el || el.style.display === 'none') return;
+  const hasFilters = $('search').value || $('minSize').value || $('maxSize').value || $('dateFrom').value || $('dateTo').value ||
+                     $('typeFilter').value || $('ownerFilter').value || $('kindFilter').value;
+  if (hasFilters) {
+    el.innerHTML = '<strong>Aucun résultat</strong>Aucun élément ne correspond aux filtres actifs.<br><button class="secondary" onclick="document.getElementById(''resetFilters'').click()" style="margin-top:12px">Réinitialiser les filtres</button>';
+  } else {
+    el.innerHTML = defaultMsg;
+  }
+}
+const emptyDefaults = {
+  empty: '<strong>Aucun scan chargé</strong>Choisissez un chemin puis lancez l''analyse.',
+  cleanEmpty: '<strong>Aucun scan chargé</strong>Choisissez un chemin puis lancez l''analyse.',
+  topEmpty: '<strong>Aucun scan chargé</strong>Choisissez un chemin puis lancez l''analyse.',
+  chgEmpty: '<strong>Aucun scan chargé</strong>Choisissez un chemin puis lancez l''analyse.'
+};
+$('filtersPanel').addEventListener('input', () => Object.keys(emptyDefaults).forEach(id => updateEmptyState(id, emptyDefaults[id])), true);
+$('resetFilters').addEventListener('click', () => setTimeout(() => Object.keys(emptyDefaults).forEach(id => updateEmptyState(id, emptyDefaults[id])), 50));
 renderFilterChips();
 (() => {
   const mq = matchMedia("(max-width:760px)"),
