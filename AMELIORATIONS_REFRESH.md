@@ -1,4 +1,4 @@
-# Améliorations du système de refresh - Détection fichiers modifiés/supprimés
+﻿# Améliorations du système de refresh - Détection fichiers modifiés/supprimés
 
 ## ✅ 1. TESTS (Validation du fonctionnement)
 

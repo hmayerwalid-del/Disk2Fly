@@ -1,4 +1,4 @@
-# Optimisations Avancées pour Disk2Fly
+﻿# Optimisations Avancées pour Disk2Fly
 
 Ce document présente les meilleures techniques et pratiques pour optimiser Disk2Fly en termes de performance, légèreté, compatibilité et sécurité.
 
@@ -767,7 +767,7 @@ import logging
 from contextlib import contextmanager
 
 # Configurer le logger
-perf_logger = logging.getLogger('clair.performance')
+perf_logger = logging.getLogger('disk2fly.performance')
 perf_logger.setLevel(logging.INFO)
 handler = logging.FileHandler(HERE / 'performance.log')
 handler.setFormatter(logging.Formatter('%(asctime)s - %(message)s'))

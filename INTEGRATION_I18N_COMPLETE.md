@@ -1,4 +1,4 @@
-# Intégration du système multilingue - TERMINÉ ✓
+﻿# Intégration du système multilingue - TERMINÉ ✓
 
 ## Date
 2025-01-XX
@@ -41,7 +41,7 @@ Intégrer le système de traduction multilingue (FR/EN/AR) dans l'interface util
 ### 3. index.html - Attributs data-i18n
 Ajout des attributs `data-i18n` sur les éléments clés :
 
-- **Titre** : `data-i18n="app_title"` sur `<h1>CLAIR / DISQUE</h1>`
+- **Titre** : `data-i18n="app_title"` sur `<h1>DISK2FLY / DISQUE</h1>`
 - **Sous-titre** : `data-i18n="app_subtitle"` sur le paragraphe
 - **Badge local** : `data-i18n="local_mode"`
 - **Boutons principaux** :

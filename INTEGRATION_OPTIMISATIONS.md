@@ -1,4 +1,4 @@
-# Guide d'Intégration des Optimisations
+﻿# Guide d'Intégration des Optimisations
 
 Ce document explique comment activer et utiliser les optimisations avancées dans Disk2Fly.
 

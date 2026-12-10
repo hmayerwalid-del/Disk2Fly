@@ -1,7 +1,7 @@
-# Disk2Fly - Plan d'Améliorations
+﻿# Disk2Fly - Plan d'Améliorations
 
 > **Date de création** : 2025-01-23  
-> **Version actuelle** : Clair 2.0  
+> **Version actuelle** : Disk2Fly 2.0  
 > **Objectif** : Transformer Disk2Fly en application professionnelle de gestion d'espace disque
 
 ---

@@ -1,4 +1,4 @@
-# ✅ Résumé des Améliorations - Tracking Refresh
+﻿# ✅ Résumé des Améliorations - Tracking Refresh
 
 ## 🎯 Objectif
 
@@ -322,5 +322,5 @@ Toutes les fonctionnalités sont testées, documentées et prêtes à l'emploi !
 ---
 
 **Date** : 2025  
-**Version** : Clair 2 - Enhanced Refresh Tracking  
+**Version** : Disk2Fly 2 - Enhanced Refresh Tracking  
 **Statut** : ✅ Complet et testé

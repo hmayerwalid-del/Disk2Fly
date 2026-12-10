@@ -1,5 +1,5 @@
-#!/usr/bin/env python3
-"""Clair 2 — analyseur de disque local (serveur HTTP + index SQLite compact).
+﻿#!/usr/bin/env python3
+"""Disk2Fly — analyseur de disque local (serveur HTTP + index SQLite compact).
 
 Principes :
   * l'index ne stocke ni chemins complets ni JSON : une ligne = (parent, nom, taille, 2 dates) ;
@@ -70,8 +70,8 @@ except ImportError:
 
 HERE = Path(__file__).resolve().parent
 HOST = "127.0.0.1"
-PORT = int(os.environ.get("CLAIR_PORT", "8765"))
-DB_PATH = Path(os.environ.get("CLAIR_DB", HERE / "clair.sqlite3"))
+PORT = int(os.environ.get("DISK2FLY_PORT", "8765"))
+DB_PATH = Path(os.environ.get("DISK2FLY_DB", HERE / "disk2fly.sqlite3"))
 TOKEN = secrets.token_urlsafe(32)          # change à chaque lancement
 ALLOWED_HOSTS: set[str] = set()
 MAX_BODY = 1 << 20
@@ -176,7 +176,7 @@ def quarantine_incompatible_db() -> str | None:
         src = Path(str(DB_PATH) + suffix)
         if src.exists():
             os.replace(src, Path(str(backup) + suffix))
-    print(f"[Clair] Base incompatible ({reason}). Ancienne base conservée : {backup.name} — nouvelle base créée.")
+    print(f"[Disk2Fly] Base incompatible ({reason}). Ancienne base conservée : {backup.name} — nouvelle base créée.")
     return reason
 
 
@@ -510,7 +510,7 @@ def run_job(job: Job) -> None:
         db.execute("UPDATE scans SET status=?, message='' WHERE id=?", ("paused" if job.paused.is_set() else "running", sid))
         workers = min(8, max(4, os.cpu_count() or 4))
         inflight: dict = job.live
-        pool = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="clair-scan")
+        pool = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="disk2fly-scan")
         tx_start = 0.0
         try:
             while (stack or inflight) and not job.cancel.is_set():
@@ -643,7 +643,7 @@ def launch(job: Job) -> None:
         if any(j.sid != job.sid and not j.paused.is_set() and not j.finishing for j in JOBS.values()):
             raise ApiError(409, "Un autre scan est déjà en cours. Mettez-le en pause ou attendez sa fin.")
         JOBS[job.sid] = job
-    job.thread = threading.Thread(target=run_job, args=(job,), daemon=True, name=f"clair-job-{job.sid}")
+    job.thread = threading.Thread(target=run_job, args=(job,), daemon=True, name=f"disk2fly-job-{job.sid}")
     job.thread.start()
 
 
@@ -1720,7 +1720,7 @@ def protected_paths() -> set[str]:
 
 
 def to_trash(path: str) -> None:
-    if os.environ.get("CLAIR_PERMANENT") == "1":
+    if os.environ.get("DISK2FLY_PERMANENT") == "1":
         shutil.rmtree(path) if os.path.isdir(path) and not os.path.islink(path) else os.unlink(path)
         return
     if os.name == "nt":
@@ -1742,7 +1742,7 @@ def to_trash(path: str) -> None:
         if shutil.which(tool[0]):
             subprocess.run(tool + [path], check=True, capture_output=True)
             return
-    raise OSError("Aucune corbeille disponible (définissez CLAIR_PERMANENT=1 pour supprimer définitivement).")
+    raise OSError("Aucune corbeille disponible (définissez DISK2FLY_PERMANENT=1 pour supprimer définitivement).")
 
 
 def lookup(db, sid: int, root_id: int, root: str, raw: str):
@@ -1889,7 +1889,7 @@ def delete_scans(sid_value, completed: bool) -> dict:
 CSP = ("default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; "
        "connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 BOOT = ('<script>(()=>{const t=%s,f=window.fetch;window.fetch=(u,o={})=>{const h=new Headers(o.headers||{});'
-        'h.set("X-Clair-Token",t);if(typeof o.body==="string"&&!h.has("Content-Type"))h.set("Content-Type","application/json");'
+        'h.set("X-Disk2Fly-Token",t);if(typeof o.body==="string"&&!h.has("Content-Type"))h.set("Content-Type","application/json");'
         'return f(u,{...o,headers:h})}})()</script>')
 
 
@@ -1910,7 +1910,7 @@ class Handler(BaseHTTPRequestHandler):
         if origin and origin.removeprefix("http://") not in ALLOWED_HOSTS:
             raise ApiError(403, "Origine refusée.")
         if self.path.startswith("/api/"):
-            if not hmac.compare_digest(self.headers.get("X-Clair-Token", ""), TOKEN):
+            if not hmac.compare_digest(self.headers.get("X-Disk2Fly-Token", ""), TOKEN):
                 raise ApiError(403, "Jeton invalide : rechargez la page.")
             if post and self.headers.get("Content-Type", "").split(";")[0].strip().lower() != "application/json":
                 raise ApiError(415, "Content-Type application/json requis.")
@@ -2140,7 +2140,7 @@ def make_server() -> ThreadingHTTPServer:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Clair — analyseur de disque local")
+    parser = argparse.ArgumentParser(description="Disk2Fly — analyseur de disque local")
     parser.add_argument("--port", type=int, default=PORT)
     parser.add_argument("--db", default=str(DB_PATH))
     parser.add_argument("--open", action="store_true", help="ouvre le navigateur au démarrage")
@@ -2151,7 +2151,7 @@ def main() -> None:
     except OSError as exc:
         sys.exit(f"Impossible d'écouter sur {HOST}:{PORT} ({exc}). Essayez --port 8766.")
     url = f"http://{HOST}:{PORT}"
-    print(f"Clair prêt : {url}   (Ctrl+C pour arrêter)")
+    print(f"Disk2Fly prêt : {url}   (Ctrl+C pour arrêter)")
     if args.open:
         webbrowser.open(url)
     try:

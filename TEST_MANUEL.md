@@ -1,4 +1,4 @@
-# 🧪 Guide de Test Manuel - Stats de Refresh
+﻿# 🧪 Guide de Test Manuel - Stats de Refresh
 
 ## Préparation
 
@@ -114,7 +114,7 @@ Remove-Item "C:\TestRefresh\fichier5.txt"
 ```python
 # Dans une console Python
 import sqlite3
-conn = sqlite3.connect("clair.sqlite3")
+conn = sqlite3.connect("disk2fly.sqlite3")
 result = conn.execute("SELECT COUNT(*) FROM entries WHERE sid=(SELECT MAX(id) FROM scans)").fetchone()
 print(f"Fichiers en base : {result[0]}")
 # Doit afficher : 10 (9 fichiers + 1 dossier racine)
@@ -362,7 +362,7 @@ New-Item -Path "C:\TestRefresh\fichier9.txt" -ItemType Directory -Force
 Remove-Item "C:\TestRefresh" -Recurse -Force
 
 # Supprimer la base de test (optionnel)
-Remove-Item "c:\Users\PCS\Documents\ChatGPT\disque\DiskiFree\Disk2Fly\clair.sqlite3*"
+Remove-Item "c:\Users\PCS\Documents\ChatGPT\disque\DiskiFree\Disk2Fly\disk2fly.sqlite3*"
 ```
 
 ---

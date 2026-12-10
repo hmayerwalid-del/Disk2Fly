@@ -1,4 +1,4 @@
-# Disk2Fly — Analyseur de disque (version 2)
+﻿# Disk2Fly — Analyseur de disque (version 2)
 
 ![Disk2Fly — Analyseur de disque](media/i1.png)
 =======
@@ -8,7 +8,7 @@ Python 3.10+ (bibliothèque standard uniquement, SQLite ≥ 3.25), aucune connex
 
 ## Lancer
 
-Sous Windows : **double-cliquez `Lancer-Clair.bat`** (démarre le serveur et ouvre le navigateur ; fermer la fenêtre l'arrête).
+Sous Windows : **double-cliquez `Lancer-Disk2Fly.bat`** (démarre le serveur et ouvre le navigateur ; fermer la fenêtre l'arrête).
 En ligne de commande :
 
 ```powershell
@@ -195,14 +195,14 @@ entier (« du scan »). Un dossier coché et un de ses éléments coché ne sont
 
 Rouvrir la page retrouve l'écran laissé : **onglet ouvert**, **tri** (multi-critère et tris des onglets Doublons, Nettoyage, Plus gros
 éléments), **largeur du séparateur** arbre / liste, **mode de couleur** et repères de taille, **panneaux repliés** (exclusions, légende
-des icônes). Tout reste dans le navigateur (`localStorage`, clés `clair.ui.layout.v1` et `clair.ui.preferences.v1`). Le bouton
+des icônes). Tout reste dans le navigateur (`localStorage`, clés `disk2fly.ui.layout.v1` et `disk2fly.ui.preferences.v1`). Le bouton
 **« Réinitialiser l'affichage »** (pied de page) oublie l'onglet, la largeur et les panneaux ; **« Tout réinitialiser »** efface filtres et tris.
 
 ## Filtres enregistrés
 
 Dans le panneau Filtres : on règle recherche, taille min/max, dates, type, catégorie, élément (et, au besoin, « Chercher dans tout
 le scan »), on saisit un nom (ex. `Vidéos > 500 Mo`) puis **Enregistrer**. La liste déroulante les rappelle d'un choix ; **✕** supprime
-le filtre choisi. Même nom = mise à jour. 50 filtres au plus, stockés dans le navigateur (`clair.filters.v1`). Pour un filtre qui doit
+le filtre choisi. Même nom = mise à jour. 50 filtres au plus, stockés dans le navigateur (`disk2fly.filters.v1`). Pour un filtre qui doit
 porter sur tout le disque, cochez « Chercher dans tout le scan » avant d'enregistrer : sinon il s'applique au dossier ouvert.
 
 ## Doublons par contenu (option)
@@ -227,7 +227,7 @@ Un seul calcul à la fois ; on garde le dernier résultat (20 000 groupes au plu
   `POST` en `application/json` uniquement ; corps limité à 1 Mo.
 - Suppression **validée côté serveur** : l'élément doit figurer dans l'analyse ; éléments système, racines de
   lecteur, profil utilisateur, `Windows`, `Program Files`… refusés. Envoi à la **corbeille** (Windows :
-  `SHFileOperationW`) ; suppression définitive seulement avec `CLAIR_PERMANENT=1`.
+  `SHFileOperationW`) ; suppression définitive seulement avec `DISK2FLY_PERMANENT=1`.
 - Requêtes SQL toujours paramétrées (testé avec des tentatives d'injection).
 
 ## Base de données
@@ -260,9 +260,9 @@ incrémental et journal WAL tronqué. ~7× plus petite que la version 1 et elle 
 - Liste déroulante des extensions : les 30 plus fréquentes ; `ext:xyz` dans la recherche couvre les autres.
 - Un disque réseau qui ne répond plus peut garder un thread bloqué jusqu'à sa réponse (le scan est quand
   même marqué arrêté).
-- L'ancienne base `clair-index.sqlite3` n'est pas reprise (la nouvelle s'appelle `clair.sqlite3`).
-- Si `clair.sqlite3` vient d'une **ancienne version** (schéma différent), elle est mise de côté automatiquement
-  (`clair.sqlite3.ancienne-AAAAMMJJ-HHMMSS`, non supprimée) et une base neuve est créée au démarrage ;
+- L'ancienne base `disk2fly.sqlite3` n'est pas reprise (la nouvelle s'appelle `disk2fly.sqlite3`).
+- Si `disk2fly.sqlite3` vient d'une **ancienne version** (schéma différent), elle est mise de côté automatiquement
+  (`disk2fly.sqlite3.ancienne-AAAAMMJJ-HHMMSS`, non supprimée) et une base neuve est créée au démarrage ;
   les analyses sont à refaire. Sans cela, `/api/scans` et `/api/scan` répondaient 500.
 
 ## Tests

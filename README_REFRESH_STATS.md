@@ -1,4 +1,4 @@
-# 📊 Stats de Refresh - README
+﻿# 📊 Stats de Refresh - README
 
 ## ✅ Résultat Final
 
@@ -163,6 +163,6 @@ Tous les objectifs sont atteints :
 
 ---
 
-Made with ❤️ for Clair / Disk2Fly  
+Made with ❤️ for Disk2Fly / Disk2Fly  
 Version : Enhanced Refresh Tracking 1.0  
 Date : 2025

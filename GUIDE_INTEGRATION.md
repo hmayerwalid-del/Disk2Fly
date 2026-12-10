@@ -1,4 +1,4 @@
-# 🚀 Guide d'Intégration Rapide - Stats de Refresh
+﻿# 🚀 Guide d'Intégration Rapide - Stats de Refresh
 
 ## ⚡ En 3 étapes simples
 
@@ -108,7 +108,7 @@ function pollJob() {
   if (!currentScanId) return;
   
   fetch(`/api/job/${currentScanId}`, {
-    headers: { 'X-Clair-Token': token }
+    headers: { 'X-Disk2Fly-Token': token }
   })
     .then(r => r.json())
     .then(meta => {

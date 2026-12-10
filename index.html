@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Clair — Analyseur de disque</title>
+<title>Disk2Fly — Analyseur de disque</title>
 <style>
 :root{--ink:#18241f;--muted:#728079;--paper:#f4f6f2;--panel:#fff;--line:#e3e9e3;--green:#17795b;--mint:#e0f2e9;--orange:#d78d4a;--red:#ba4747;--shadow:0 12px 36px #20372b0d}
 *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:14px 'Segoe UI',Arial,sans-serif}button,input,select{font:inherit}button{cursor:pointer} .shell{max-width:1540px;margin:auto;padding:24px 30px 48px}.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:24px}.brand{display:flex;gap:12px;align-items:center}.logo{width:42px;height:42px;border-radius:14px;background:#183b31;display:grid;place-items:center;color:#d8f2df;font-size:20px}.brand h1{font-size:16px;margin:0;font-weight:800;letter-spacing:.01em}.brand p{margin:3px 0 0;color:var(--muted);font-size:12px}.local{font-size:11px;color:#507466;background:#e4f0ea;padding:8px 12px;border-radius:20px;font-weight:700}.hero{display:flex;justify-content:space-between;align-items:end;margin-bottom:18px}.eyebrow{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--green);font-weight:800}.hero h2{font-size:29px;line-height:1.15;letter-spacing:-.04em;margin:7px 0 5px}.hero p{color:var(--muted);margin:0}.scan-card,.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow)}.scan-card{padding:18px 20px;display:flex;gap:12px;align-items:center}.path-input{flex:1;min-width:220px;border:1px solid var(--line);background:#fafbf9;padding:12px 14px;border-radius:10px;outline:none}.path-input:focus,input:focus,select:focus{border-color:#76aa91;box-shadow:0 0 0 3px #17795b16}.primary{border:0;background:#1c7457;color:white;padding:12px 19px;border-radius:10px;font-weight:700;white-space:nowrap}.primary:hover{background:#155c45}.secondary{background:white;border:1px solid var(--line);border-radius:9px;padding:9px 12px;color:var(--ink);font-weight:600}.danger{color:var(--red);border-color:#efd6d6}.progress-wrap{display:none;margin-top:12px}.progress-meta{display:flex;justify-content:space-between;color:var(--muted);font-size:12px;margin-bottom:7px}.bar{height:5px;background:#e6ede8;border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;width:8%;background:var(--green);border-radius:9px;transition:width .3s}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:16px 0}.stat{padding:14px 16px}.stat small{color:var(--muted);font-weight:600}.stat strong{display:block;font-size:19px;margin-top:5px;letter-spacing:-.03em}.layout{display:grid;grid-template-columns:270px minmax(0,1fr);gap:15px;align-items:start}.filters{padding:16px;position:sticky;top:14px}.card-title{font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:space-between;margin:0 0 14px}.field{margin:0 0 13px}.field label{font-size:11px;color:var(--muted);font-weight:700;display:block;margin:0 0 6px}.field input,.field select,.sort-select{width:100%;border:1px solid var(--line);background:#fbfcfa;border-radius:8px;padding:9px 10px;outline:none}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:7px}.checkline{display:flex;align-items:center;gap:8px;color:#46534c;font-size:12px;margin:8px 0}.checkline input{accent-color:var(--green)}.filter-actions{display:flex;gap:8px;margin-top:12px}.filter-actions button{flex:1}.content{min-width:0}.toolbar{padding:12px 14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.toolbar .spacer{flex:1}.count{font-size:12px;color:var(--muted);font-weight:700;margin-right:5px}.select-all{font-size:12px;color:#4a5950;display:flex;align-items:center;gap:6px;margin-right:6px}.select-all input{accent-color:var(--green)}.table-card{overflow:hidden}.table-scroll{overflow:auto;max-height:calc(100vh - 280px);min-height:330px}table{border-collapse:collapse;width:100%;min-width:930px}thead{position:sticky;top:0;z-index:2;background:#f8faf7}th{text-align:left;color:#77847c;font-size:10px;text-transform:uppercase;letter-spacing:.08em;padding:11px 10px;border-bottom:1px solid var(--line);font-weight:800;white-space:nowrap}td{padding:8px 10px;border-bottom:1px solid #eef1ed;white-space:nowrap;font-size:12px}tbody tr:hover{background:#f7fbf8}tbody tr.selected{background:#eef8f1}.name-cell{display:flex;align-items:center;min-width:230px;gap:7px}.tree-toggle{width:18px;height:20px;border:0;background:transparent;color:#87948c;padding:0}.tree-spacer{display:inline-block;width:18px;flex:none}.icon{font-size:14px}.name-text{font-weight:650;overflow:hidden;text-overflow:ellipsis;max-width:270px}.badge{display:inline-block;background:#f0f3f0;color:#5d6a62;padding:4px 7px;border-radius:6px;font-size:10px}.badge.system{background:#fff0e3;color:#95603b}.size,.date,.path{font:11px Consolas,'Courier New',monospace;color:#55645b}.path{max-width:220px;overflow:hidden;text-overflow:ellipsis}.empty{padding:55px 20px;text-align:center;color:var(--muted)}.empty strong{display:block;color:#36433b;margin-bottom:6px;font-size:15px}.sort-box{background:#f8faf7;padding:10px;border-radius:9px;margin-bottom:13px}.sort-row{display:grid;grid-template-columns:1fr 65px 25px;gap:5px;margin-bottom:6px}.sort-row:last-child{margin-bottom:0}.sort-row select{padding:7px;font-size:11px}.sort-row button{border:0;background:transparent;color:#809087}.switch-row{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding-top:11px;margin-top:12px;font-size:12px;color:#46534c;font-weight:650}.switch{appearance:none;width:35px;height:20px;border-radius:99px;background:#d8dfda;position:relative;transition:.2s;margin:0}.switch:checked{background:var(--green)}.switch:before{content:'';position:absolute;width:14px;height:14px;top:3px;left:3px;background:white;border-radius:50%;transition:.2s}.switch:checked:before{left:18px}.modal{position:fixed;inset:0;background:#13241ec9;display:none;align-items:center;justify-content:center;padding:18px;z-index:5}.modal.show{display:flex}.dialog{background:white;border-radius:16px;width:min(480px,100%);padding:24px;box-shadow:0 20px 70px #101b1555}.dialog h3{margin:0 0 8px;font-size:19px}.dialog p{color:var(--muted);line-height:1.55}.dialog-actions{display:flex;justify-content:end;gap:8px;margin-top:20px}.toast{position:fixed;bottom:22px;left:50%;transform:translate(-50%,20px);opacity:0;background:#183b31;color:white;padding:11px 16px;border-radius:9px;transition:.2s;z-index:7;box-shadow:var(--shadow)}.toast.show{opacity:1;transform:translate(-50%,0)}.muted{color:var(--muted)}.fav-count{display:inline-block;background:#e3a62e;color:#fff;border-radius:99px;padding:1px 6px;font-size:10px;font-weight:800;margin-left:5px}.fav-star{border:0;background:transparent;color:#c7cdc5;font-size:15px;padding:0 2px;line-height:1;flex:none}.fav-star:hover{color:#a9780f}.fav-star.is-fav{color:#dba41f}.favrow-remove{border:0;background:transparent;color:#b94747;font-size:11px;font-weight:700;padding:4px 7px}.favrow-remove:hover{text-decoration:underline}.fav-group-input{width:100%;min-width:90px;border:1px solid var(--line);border-radius:6px;padding:4px 6px;font-size:11px;background:#fbfcfa}.missing-badge{background:#fde3e3;color:#a53d3d;font-weight:700;margin-left:6px}
@@ -377,6 +377,11 @@ tbody tr.kbd{outline:2px solid var(--v1)}
 .instant-filter-input:focus{width:260px;border-color:var(--focus-light);outline:none;box-shadow:0 0 0 2px rgba(43,33,143,.1)}
 .instant-filter-input::placeholder{font-size:11px;color:var(--muted)}
 .instant-filter-count{font-size:11px;color:var(--focus-light);font-weight:700;white-space:nowrap}
+/* ── dashboard amélioré : alerte espace critique ── */
+.disk-alert{margin:0 0 12px;padding:12px 16px;background:linear-gradient(135deg,#fff5e6,#ffe4cc);border:2px solid #ff9966;border-radius:12px;display:flex;align-items:center;gap:12px;animation:pulse-alert 2s ease-in-out infinite}
+.disk-alert strong{color:#cc5500;font-size:14px}
+.disk-alert span{color:#996633;font-size:13px;flex:1}
+@keyframes pulse-alert{0%,100%{border-color:#ff9966}50%{border-color:#ffaa88}}
 @media(max-width:1100px){.instant-filter-wrap{display:none}}.toolbar .size-legend{gap:2px;margin:0 2px}.toolbar .size-legend span{font-size:11px}@media(max-width:1440px){.size-legend{display:none}}
 .toolbar select{padding:2px 6px;font-size:11px;min-height:24px}
 /* ── filtre instantané (recherche dans la page courante) ── */
@@ -385,6 +390,11 @@ tbody tr.kbd{outline:2px solid var(--v1)}
 .instant-filter-input:focus{width:260px;border-color:var(--focus-light);outline:none;box-shadow:0 0 0 2px rgba(43,33,143,.1)}
 .instant-filter-input::placeholder{font-size:11px;color:var(--muted)}
 .instant-filter-count{font-size:11px;color:var(--focus-light);font-weight:700;white-space:nowrap}
+/* ── dashboard amélioré : alerte espace critique ── */
+.disk-alert{margin:0 0 12px;padding:12px 16px;background:linear-gradient(135deg,#fff5e6,#ffe4cc);border:2px solid #ff9966;border-radius:12px;display:flex;align-items:center;gap:12px;animation:pulse-alert 2s ease-in-out infinite}
+.disk-alert strong{color:#cc5500;font-size:14px}
+.disk-alert span{color:#996633;font-size:13px;flex:1}
+@keyframes pulse-alert{0%,100%{border-color:#ff9966}50%{border-color:#ffaa88}}
 @media(max-width:1100px){.instant-filter-wrap{display:none}}
 .toolbar .color-label{font-size:10px}
 /* filtres : formulaire compact */
@@ -400,7 +410,7 @@ tbody tr.kbd{outline:2px solid var(--v1)}
 .filters .checkline{margin:3px 0;font-size:11px}
 .filters .secondary{padding:3px 9px}
 </style>
-<style id="clair-v3">
+<style id="disk2fly-v3">
 .sel-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 8px;padding:7px 12px;border-radius:12px;background:linear-gradient(100deg,#f3eefc,#fff6e2);border:1px solid #dcd2e8;border-left:4px solid #f6a91c}
 .sel-bar.empty{background:#faf8fd;border-left-color:#cfc6e0}
 .sel-info{flex:1 1 280px;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px}
@@ -579,12 +589,12 @@ html:root body .toolbar{scrollbar-width:auto}
 <script src="i18n.js"></script>
 </head>
 <body><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="fiHalf" x1="0" x2="1" y1="0" y2="0"><stop offset="50%" stop-color="#d9a13d"/><stop offset="50%" stop-color="#fff"/></linearGradient></defs></svg><main class="shell">
-<header class="top"><div class="brand"><div class="logo">CL</div><div><h1 data-i18n="app_title">CLAIR / DISQUE</h1><p data-i18n="app_subtitle">Exploration locale de fichiers</p></div></div><span class="local" data-i18n="local_mode">● TRAITEMENT LOCAL</span><select class="lang-selector" id="langSelector">
+<header class="top"><div class="brand"><div class="logo">D2F</div><div><h1 data-i18n="app_title">DISK2FLY</h1><p data-i18n="app_subtitle">Exploration locale de fichiers</p></div></div><span class="local" data-i18n="local_mode">● TRAITEMENT LOCAL</span><select class="lang-selector" id="langSelector">
 <option value="fr">🇫🇷 Français</option>
 <option value="en">🇬🇧 English</option>
 <option value="ar">🇸🇦 العربية</option>
 </select></header>
-<section class="hero"><span class="ds" aria-hidden="true">CL</span><div><div class="eyebrow">Exploration locale</div><h2>Votre disque, en clair.</h2><p>Analyse enregistrée automatiquement · reprise possible après interruption.</p></div><select id="savedScans" class="saved-select" aria-label="Analyses enregistrées"><option value="">Analyses enregistrées…</option></select></section>
+<section class="hero"><span class="ds" aria-hidden="true">D2F</span><div><div class="eyebrow">Exploration locale</div><h2>Analysez votre disque. Libérez-le.</h2><p>Analyse enregistrée automatiquement · reprise possible après interruption.</p></div><select id="savedScans" class="saved-select" aria-label="Analyses enregistrées"><option value="">Analyses enregistrées…</option></select></section>
 <section class="scan-card"><input class="path-input" id="rootPath" list="pathHistory" autocomplete="off" value="C:\\" placeholder="Lecteur ou dossier, ex. C:\\Users"><datalist id="pathHistory"></datalist><button class="primary" id="scanBtn" data-i18n="start_scan">Nouveau scan <span>→</span></button><button class="secondary refresh-btn" id="refreshBtn" data-i18n="refresh">↻ Mise à jour rapide</button><button class="secondary pause-scan" id="scanControl" data-i18n="pause" disabled>⏸ Pause</button><button class="secondary danger" id="stopBtn" data-i18n="stop" disabled title="Arrêter définitivement le scan (reprise possible)">⏹ Arrêter</button><div id="progress" class="progress-wrap" style="width:100%;flex-basis:100%"><div class="progress-meta"><span id="progressText">En attente d’un scan</span><span id="progressNum">—</span></div><div class="bar"><i id="progressBar"></i></div><div class="live-stats"><span>Fichiers <b id="liveFiles">0</b></span><span>Dossiers <b id="liveFolders">0</b></span><span>Volume parcouru <b id="liveBytes">0 o</b></span><span>Vitesse <b id="liveSpeed">—</b></span><span id="liveState">Prêt</span><span id="refreshStatsContainer" hidden></span></div><div class="live-path" id="liveCurrent"></div></div></section>
 <details class="exclude-panel" id="excludePanel"><summary><span>Exclusions du scan</span><small>Dossiers multiples · extensions · dates · tailles</small></summary><div class="exclude-groups"><section class="exclude-block"><h4>Chemins et types</h4><div class="field"><div class="exclude-label-row"><label>Dossiers / chemins à ignorer</label><button class="exclude-add" id="addFolderExclude" type="button">＋ Ajouter</button></div><div id="folderExcludeList" class="folder-exclude-list"></div><p class="exclude-help">Un dossier ignoré entraîne l’exclusion de tout son contenu. Saisissez un chemin ou un motif par ligne.</p></div><div class="field extension-field"><label>Extensions à ignorer</label><input id="excludeExtensions" placeholder="tmp ; log ; bak"></div><label class="checkline exclude-system"><input id="excludeSystem" type="checkbox"> Ignorer les éléments système</label></section><section class="exclude-block"><h4>Période et taille</h4><div class="exclude-subgroup"><label class="exclude-group-label">Exclure les fichiers modifiés entre</label><div class="grid2"><input id="excludeDateFrom" type="date" aria-label="Date de début à exclure"><input id="excludeDateTo" type="date" aria-label="Date de fin à exclure"></div></div><div class="exclude-subgroup"><label class="exclude-group-label">Ignorer les fichiers hors de cette taille</label><div class="size-stack"><div class="size-field"><input id="excludeMinSize" type="number" min="0" step="any" inputmode="decimal" placeholder="Minimum"><select id="excludeMinSizeUnit" aria-label="Unité"><option value="1">octets</option><option value="1024">Ko</option><option value="1048576" selected>Mo</option><option value="1073741824">Go</option><option value="1099511627776">To</option></select></div><div class="size-field"><input id="excludeMaxSize" type="number" min="0" step="any" inputmode="decimal" placeholder="Maximum"><select id="excludeMaxSizeUnit" aria-label="Unité"><option value="1">octets</option><option value="1024">Ko</option><option value="1048576" selected>Mo</option><option value="1073741824">Go</option><option value="1099511627776">To</option></select></div></div></div><p class="exclude-help">Les limites de taille définissent la plage conservée. Les règles sont enregistrées avec le scan et reprises automatiquement.</p></section></div></details>
 <div id="resumeNotice" class="resume-notice" hidden><span><b>Scan incomplet sauvegardé</b><small id="resumeText">Vous pouvez reprendre là où il s’est arrêté.</small></span><button class="primary" id="resumeBtn">Reprendre le scan</button></div>
@@ -701,7 +711,7 @@ html:root body .toolbar{scrollbar-width:auto}
 <div class="card table-card"><div class="table-scroll"><table><thead><tr><th style="width:30px"></th><th class="favsort" data-k="name">Nom</th><th class="favsort" data-k="size">Taille</th><th>Type</th><th class="favsort" data-k="group">Groupe</th><th class="favsort" data-k="modified">Modifié</th><th>Chemin</th><th style="width:70px"></th></tr></thead><!--Catégorie remplacée par Groupe pour laisser la place --><tbody id="favRows"></tbody></table><div class="empty" id="favEmpty"><strong>Aucun favori</strong>Sélectionnez des éléments dans l’Explorateur et cliquez « ★ Ajouter aux favoris ».</div></div></div>
 </section>
 </main>
-<footer class="pied">Clair · Analyseur de disque · traitement 100 % local</footer>
+<footer class="pied">Disk2Fly · Analyseur de disque · traitement 100 % local</footer>
 <svg class="wm" viewBox="0 0 600 180" aria-hidden="true"><text x="307" y="117" text-anchor="middle" fill="#33269f" >by HW</text><text x="306" y="116" text-anchor="middle" fill="#33269f" >by HW</text><text x="305" y="115" text-anchor="middle" fill="#33269f" >by HW</text><text x="304" y="114" text-anchor="middle" fill="#33269f" >by HW</text><text x="303" y="113" text-anchor="middle" fill="#33269f" >by HW</text><text x="302" y="112" text-anchor="middle" fill="#33269f" >by HW</text><text x="301" y="111" text-anchor="middle" fill="#33269f" >by HW</text><text x="300" y="110" text-anchor="middle" fill="#8577fa" stroke="#ffffff" stroke-width="1.5">by HW</text></svg>
 <div class="modal" id="dupModal"><div class="dialog dup-dialog" role="dialog" aria-modal="true" aria-labelledby="dupTitle"><div class="dup-head"><div><h3 id="dupTitle">Comparateur</h3><p id="dupSub"></p></div><button class="secondary" id="dupClose" aria-label="Fermer">✕</button></div><div class="dup-cmp-scroll"><table class="dup-cmp"><thead></thead><tbody></tbody></table></div><p class="dup-note" id="dupNote"></p></div></div>
 <div class="modal" id="deleteModal"><div class="dialog"><h3>Supprimer les éléments sélectionnés ?</h3><p id="deleteMessage"></p><p style="color:#a04545;font-size:12px">Cette action supprime les fichiers et le contenu des dossiers sélectionnés. Elle ne peut pas être annulée.</p><div class="dialog-actions"><button class="secondary" id="cancelDelete">Annuler</button><button class="primary" id="confirmDelete" style="background:#b94747">Confirmer la suppression</button></div></div></div><div class="ctx-menu" id="rowMenu" role="menu" hidden></div><div class="toast" id="toast"></div>
@@ -735,7 +745,7 @@ const selected = new (class extends Map {
   }
 })();
 const PAGE_SIZE = 250;
-const PREF_KEY = "clair.ui.preferences.v1";
+const PREF_KEY = "disk2fly.ui.preferences.v1";
 let savedPreferences = null;
 try {
   savedPreferences = JSON.parse(localStorage.getItem(PREF_KEY) || "null");
@@ -761,7 +771,7 @@ function setSizeField(id, bytes) {
   $(id + "Unit").value = String(unit);
   $(id).value = String(Math.round((bytes / unit) * 100) / 100);
 }
-const PATHS_KEY = "clair.paths.v1";
+const PATHS_KEY = "disk2fly.paths.v1";
 let serverPaths = [];
 function storedPaths() {
   try {
@@ -2148,7 +2158,52 @@ async function loadDashboard(id) {
     console.error("Erreur chargement dashboard:", err);
   }
 }
+/* ── animation progressive du graphique donut ── */
+function animateDiskDonut(ctx, centerX, centerY, radius, lineWidth, targetAngle, color) {
+  let currentAngle = 0;
+  const duration = 800; // ms
+  const startTime = Date.now();
+  
+  function draw() {
+    const elapsed = Date.now() - startTime;
+    const progress = Math.min(elapsed / duration, 1);
+    currentAngle = targetAngle * progress;
+    
+    // Effacer et redessiner
+    ctx.clearRect(0, 0, 200, 200);
+    
+    // Fond (libre)
+    ctx.beginPath();
+    ctx.arc(centerX, centerY, radius, 0, 2 * Math.PI);
+    ctx.lineWidth = lineWidth;
+    ctx.strokeStyle = "#e8f5f0";
+    ctx.stroke();
+    
+    // Utilisé (animé)
+    if (currentAngle > 0) {
+      ctx.beginPath();
+      ctx.arc(centerX, centerY, radius, -Math.PI / 2, -Math.PI / 2 + currentAngle);
+      ctx.lineWidth = lineWidth;
+      ctx.strokeStyle = color;
+      ctx.lineCap = "round";
+      ctx.stroke();
+    }
+    
+    if (progress < 1) requestAnimationFrame(draw);
+  }
+  
+  requestAnimationFrame(draw);
+}
 function renderDiskSpace(data) {
+  // Afficher l'alerte si espace critique (< 10%)
+  const alert = $('diskAlert');
+  if (data.total && data.percent >= 90) {
+    alert.hidden = false;
+    alert.querySelector('span').textContent = `Seulement % d'espace libre restant (). Pensez à libérer de l'espace.`;
+  } else {
+    alert.hidden = true;
+  }
+  
   if (data.error || !data.total) {
     $("diskSpaceChart").innerHTML = '<p class="muted">Informations indisponibles</p>';
     return;
@@ -3404,7 +3459,7 @@ $("hideSystem").addEventListener("change", () => {
 });
 
 /* Onglet « Favoris » : liste persistante (localStorage) de dossiers/fichiers choisis via les cases à cocher. */
-const FAV_KEY = "clair.favoris.v1";
+const FAV_KEY = "disk2fly.favoris.v1";
 let favorites = new Map();
 (function loadFavorites() {
   try {
@@ -3617,7 +3672,7 @@ $("favQ").oninput = renderFavorites;
 const FAV_JSON_MAX = 10 * 1024 * 1024;
 function exportFavoritesJson() {
   if (!favorites.size) return toast("Aucun favori à exporter.");
-  const data = { app: "clair", type: "favoris", version: 1, exported_at: new Date().toISOString(), count: favorites.size, favorites: [...favorites.values()] };
+  const data = { app: "disk2fly", type: "favoris", version: 1, exported_at: new Date().toISOString(), count: favorites.size, favorites: [...favorites.values()] };
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
   a.download = `favoris-disque-${new Date().toISOString().slice(0, 10)}.json`;
@@ -4502,7 +4557,7 @@ renderFilterChips();
   mq.addEventListener("change", place);
   place();
 })();
-const LAYOUT_KEY = "clair.ui.layout.v1";
+const LAYOUT_KEY = "disk2fly.ui.layout.v1";
 let layout = {};
 try {
   const l = JSON.parse(localStorage.getItem(LAYOUT_KEY) || "{}");
@@ -4584,7 +4639,7 @@ function reapplyTab() {
 })();
 
 /* ───────── Filtres enregistrés ───────── */
-const SF_KEY = "clair.filters.v1",
+const SF_KEY = "disk2fly.filters.v1",
   SF_FIELDS = ["search", "minSize", "minSizeUnit", "maxSize", "maxSizeUnit", "dateFrom", "dateTo", "typeFilter", "ownerFilter", "kindFilter"],
   SF_MAX = 50;
 function sfLoad() {
