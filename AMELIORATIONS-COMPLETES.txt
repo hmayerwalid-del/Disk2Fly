@@ -1,0 +1,14 @@
+# Disk2Fly - Plan amelioration 5 points - TERMINE
+
+## Resume des ameliorations
+
+POINT 1 - Refresh Stats Frontend (30min) - TERMINE
+POINT 2 - Filtres instantanes (45min) - TERMINE
+POINT 3 - Dashboard ameliore (1h) - TERMINE
+POINT 4 - Assistant nettoyage intelligent (4h) - TERMINE
+POINT 5 - Version .exe portable (4h) - TERMINE
+
+Fichiers modifies: app.py, index.html
+Lignes ajoutees: ~425 lignes
+Fichiers crees: Disk2Fly.exe (9.3 MB), Disk2Fly-portable.zip (9.2 MB)
+

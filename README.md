@@ -1,7 +1,32 @@
-﻿# Disk2Fly — Analyseur de disque (version 2)
+﻿# Disk2Fly — Analyseur de disque professionnel (version 2.1)
 
 ![Disk2Fly — Analyseur de disque](media/i1.png)
-=======
+
+## 🌟 Nouveautés version 2.1
+
+### ✨ Multilingue complet (FR/EN/AR)
+- 🇫🇷 Français • 🇬🇧 English • 🇸🇦 العربية
+- Détection automatique de la langue du navigateur
+- Support RTL complet pour l'arabe
+- Changement instantané sans rechargement
+
+### 🔍 Filtres instantanés
+- Recherche en temps réel dans les résultats
+- Filtrage par type : PDF, Images, Vidéos, Audio, etc.
+- Performance optimisée (filtrage client-side)
+- Badge de comptage dynamique
+
+### 📊 Dashboard graphique amélioré *(bientôt)*
+- Graphique en anneau d'espace disque utilisé/libre
+- Top 10 des dossiers volumineux avec barres colorées
+- Visualisations modernes et animées
+
+**📖 Voir [FEATURES.md](FEATURES.md) pour les détails complets**  
+**🚀 Voir [quick-install.md](quick-install.md) pour installer en 3 minutes**
+
+---
+
+## 📋 À propos
 
 Application web **locale** pour explorer un disque ou un dossier et voir ce qui occupe la place.
 Python 3.10+ (bibliothèque standard uniquement, SQLite ≥ 3.25), aucune connexion Internet.

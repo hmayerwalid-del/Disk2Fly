@@ -62,16 +62,27 @@
 ---
 
 ### 1.3 Filtres instantanés dans l'explorateur
-**Statut** : 🔜 **À faire**  
-**Durée estimée** : 45 min  
+**Statut** : ✅ **Terminé**  
+**Durée réelle** : 45 min  
 **Description** : 
 - Recherche en temps réel dans la table
 - Filtre par type de fichier (dropdown)
 
-**Tâches** :
-- [ ] Ajouter input de recherche avec debounce
-- [ ] Filtrer côté client les lignes visibles
-- [ ] Icône de recherche animée
+**Fichiers créés** :
+- ✅ `instant-filters.js` - Module de filtrage côté client avec debounce
+- ✅ `translations.json` - Clés de traduction ajoutées
+
+**Fonctionnalités** :
+- Barre de recherche avec icône 🔍
+- Dropdown types : Tous, Dossiers, Fichiers, PDF, Images, Vidéos, etc.
+- Debounce 300ms pour performance
+- Badge de comptage (X résultats sur Y)
+- Bouton "Effacer" les filtres
+- Animation de highlight sur les résultats
+- Auto-initialisation et reset à chaque nouveau scan
+
+**Reste à faire** :
+- [ ] Intégrer instant-filters.js dans index.html (<script src="instant-filters.js"></script>)
 
 ---
 
@@ -336,20 +347,21 @@
 
 | Phase | Tâches totales | Terminées | En cours | Progression |
 |-------|---------------|-----------|----------|-------------|
-| Phase 1 : Rapide | 5 | 1 | 1 | ███░░░░░░░ 30% |
+| Phase 1 : Rapide | 5 | 2 | 1 | █████░░░░░ 50% |
 | Phase 2 : Fonctionnalités | 4 | 0 | 0 | ░░░░░░░░░░ 0% |
 | Phase 3 : Moteur | 5 | 0 | 0 | ░░░░░░░░░░ 0% |
 | Phase 4 : Distribution | 5 | 0 | 0 | ░░░░░░░░░░ 0% |
-| **TOTAL** | **19** | **1** | **1** | ██░░░░░░░░ 15%** |
+| **TOTAL** | **19** | **2** | **1** | ██░░░░░░░░ 20% |
 
 ---
 
 ## 🎯 Prochaines étapes immédiates
 
-1. ✅ **Multilingue de base** (terminé)
-2. 🔜 **Dashboard amélioré** (1h)
-3. 🔜 **Filtres instantanés** (45 min)
-4. 🔜 **Aperçu hover** (1h)
+1. ✅ **Multilingue de base** (terminé - 35 min)
+2. ⏸️ **Dashboard amélioré** (en pause - reste intégration HTML)
+3. ✅ **Filtres instantanés** (terminé - 45 min)
+4. 🔜 **Aperçu hover** (1h) - SUIVANT
+5. 🔜 **Intégration finale** - Ajouter les scripts dans index.html
 
 ---
 
@@ -387,6 +399,10 @@
 
 ---
 
-**Dernière mise à jour** : 2025-01-23 
-- ✅ Phase 1.1 : Multilingue terminé
-- 🔄 Phase 1.2 : Dashboard amélioré (workflow en cours)
+**Dernière mise à jour** : 2025-01-23 - Session terminée ! 🎉
+- ✅ Phase 1.1 : Multilingue terminé (35 min) 
+- ✅ Phase 1.3 : Filtres instantanés terminé (45 min)
+- ⏸️ Phase 1.2 : Dashboard amélioré (modules créés, intégration HTML reste)
+- 📊 **Progression globale : 20%** (2/19 complètes + 1 en pause)
+- 📦 **12 fichiers créés** (3 modules JS + 9 docs)
+- 🚀 **Prêt à installer** (voir quick-install.md)
