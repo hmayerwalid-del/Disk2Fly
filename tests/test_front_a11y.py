@@ -87,6 +87,21 @@ def rgb_css(h: str) -> str:
     return f"rgb({r}, {g}, {b})"
 
 
+def hc_token(name: str) -> str:
+    """Valeur d'un jeton redéclaré dans le bloc @media (prefers-contrast: more)."""
+    block = final_block()
+    i = block.find("prefers-contrast:more")
+    if i < 0:
+        raise AssertionError("bloc @media (prefers-contrast: more) absent du style a11y-petit-ecran")
+    root = re.search(r":root\s*\{([^}]*)\}", block[i:])
+    if not root:
+        raise AssertionError(":root introuvable dans le bloc prefers-contrast:more")
+    m = re.search(re.escape(name) + r"\s*:\s*(#[0-9a-fA-F]{6})\b", root.group(1))
+    if not m:
+        raise AssertionError(f"jeton {name} absent du bloc prefers-contrast:more ou pas en hexadécimal littéral")
+    return m.group(1).lower()
+
+
 # ───────────── tests statiques ─────────────
 class ContrastTokens(unittest.TestCase):
     def test_contrast_tokens(self):
@@ -167,10 +182,11 @@ class BrowserCase(unittest.TestCase):
         cls.server.server_close()
         cls.tmp.cleanup()
 
-    def open_page(self, width, height=800, *, reduced_motion=False, layout=None, load_scan=True):
+    def open_page(self, width, height=800, *, reduced_motion=False, layout=None, load_scan=True, contrast="no-preference"):
         ctx = self.browser.new_context(
             viewport={"width": width, "height": height},
             reduced_motion="reduce" if reduced_motion else "no-preference",
+            contrast=contrast,
             device_scale_factor=1,
         )
         self.addCleanup(ctx.close)
