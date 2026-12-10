@@ -649,6 +649,7 @@ html:root body .toolbar{scrollbar-width:auto}
 <div class="page-heading"><div><span class="eyebrow">Vue d'ensemble</span><h2>Dashboard</h2><p>Visualisation de l'espace disque et des dossiers volumineux</p></div></div>
 <div class="stats-grid">
 <article class="card chart-card" style="grid-column: span 2;"><h3>Espace disque</h3><div id="diskSpaceChart" style="display:flex;align-items:center;gap:24px;padding:12px 0;"><canvas id="diskCanvas" width="200" height="200" aria-label="Graphique en anneau de l'espace disque"></canvas><div id="diskLegend" style="flex:1;"></div></div></article>
+<article class="card chart-card"><h3>Dashboard - Espace disque</h3><div id="diskUsageChart"></div></article>
 </div>
 <div style="margin-top:12px;"><article class="card chart-card"><h3>Top 10 des dossiers volumineux</h3><div id="topFoldersChart" class="bars"></div></article></div>
 </section>
@@ -4946,6 +4947,8 @@ document.querySelector('.tab[data-tab="duplicates"]').addEventListener("click", 
 })();
 </script>
 <script src="media/refresh-stats-ui.js"></script>
+<script src="hover-preview.js"></script>
+<script src="dashboard.js"></script>
 
 <script>
 // Déclencher les graphiques du dashboard quand un scan est chargé
