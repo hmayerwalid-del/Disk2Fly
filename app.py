@@ -378,6 +378,11 @@ def apply_result(db, job: Job, dir_id: int, dir_path: str, res: dict, stack: lis
         existing = {r[0]: r for r in db.execute(
             "SELECT name,id,fl,size,ct,mt FROM entries WHERE sid=? AND parent=?", (sid, dir_id))}
     inserts, updates, new_dirs, stale = [], [], [], []
+    
+    # Tracking pour les statistiques de refresh
+    if not hasattr(job, 'refresh_stats'):
+        job.refresh_stats = {'updated': 0, 'deleted': 0, 'added': 0}
+    
     for name, fl, size, ct, mt in res["rows"]:
         old = existing.pop(name, None)
         if old and (old[2] & FL_DIR) == (fl & FL_DIR):
@@ -385,6 +390,8 @@ def apply_result(db, job: Job, dir_id: int, dir_path: str, res: dict, stack: lis
             kept = old[3] if fl & FL_DIR else size
             if (old[2], old[3], old[4], old[5]) != (fl, kept, ct, mt):
                 updates.append((fl, kept, ct, mt, sid, child))
+                if job.refresh:
+                    job.refresh_stats['updated'] += 1
             if not fl & FL_DIR:
                 job.bytes += size - old[3]
         else:
@@ -399,14 +406,21 @@ def apply_result(db, job: Job, dir_id: int, dir_path: str, res: dict, stack: lis
                 job.bytes += size
             if not job.refresh:
                 job.stats.add(name, fl, size, mt)
+            elif job.refresh:
+                job.refresh_stats['added'] += 1
         if fl & FL_DIR:
             new_dirs.append((child, prefix + name, fl & FL_SYS))
-    for old in list(existing.values()) + stale:           # disparus (ou changés de nature)
+    
+    deleted_items = list(existing.values()) + stale
+    for old in deleted_items:           # disparus (ou changés de nature)
         delete_subtree(db, sid, old[1])
         if old[2] & FL_DIR:
             job.folders -= 1
         else:
             job.files, job.bytes = job.files - 1, job.bytes - old[3]
+        if job.refresh:
+            job.refresh_stats['deleted'] += 1
+    
     db.executemany("INSERT INTO entries VALUES(?,?,?,?,?,?,?,?)", inserts)
     db.executemany("UPDATE entries SET fl=?, size=?, ct=?, mt=? WHERE sid=? AND id=?", updates)
     db.executemany("INSERT OR REPLACE INTO pending VALUES(?,?,?)", ((sid, i, p) for i, p, _ in new_dirs))
@@ -688,6 +702,9 @@ def scan_meta(sid: int) -> dict | None:
         job = JOBS.get(sid)
     if job and meta["status"] in ACTIVE_STATES:
         meta.update(files=job.files, folders=job.folders, bytes=job.bytes, errors=job.errors)
+        # Ajouter les statistiques de refresh si disponibles
+        if job.refresh and hasattr(job, 'refresh_stats'):
+            meta["refresh_stats"] = job.refresh_stats
     meta.update(live_files=meta["files"], live_folders=meta["folders"], live_bytes=meta["bytes"],
                 current_path=job.current if job else "")
     return meta
