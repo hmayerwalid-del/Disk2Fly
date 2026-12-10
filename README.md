@@ -1,9 +1,7 @@
 # Disk2Fly — Analyseur de disque (version 2)
-<<<<<<< HEAD
 
 ![Disk2Fly — Analyseur de disque](media/i1.png)
 =======
->>>>>>> d68d502aaa84432dee49f993803911c8ed4a55f5
 
 Application web **locale** pour explorer un disque ou un dossier et voir ce qui occupe la place.
 Python 3.10+ (bibliothèque standard uniquement, SQLite ≥ 3.25), aucune connexion Internet.
