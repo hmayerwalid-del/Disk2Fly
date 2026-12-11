@@ -2366,7 +2366,7 @@ def api_history_compare(data: dict) -> dict:
 
 
 # ───────────────────────── HTTP ─────────────────────────
-CSP = ("default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; "
+CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; "
        "connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 BOOT = ('<script>(()=>{const t=%s,f=window.fetch;window.fetch=(u,o={})=>{const h=new Headers(o.headers||{});'
         'h.set("X-Disk2Fly-Token",t);if(typeof o.body==="string"&&!h.has("Content-Type"))h.set("Content-Type","application/json");'
