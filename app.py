@@ -894,7 +894,7 @@ def start_scan(root: str, refresh: bool, exclusions) -> str:
             sys_root = bool(getattr(st, "st_file_attributes", 0) & 0x4) or (
                 os.path.basename(root).casefold() in SYSTEM_NAMES and is_anchor(os.path.dirname(root)))
             flag = FL_DIR | (FL_SYS if sys_root else 0)
-            db.execute("INSERT INTO entries VALUES(?,?,NULL,?,?,0,?,?)", (sid, root_id, root, flag,
+            db.execute("INSERT INTO entries VALUES(?,?,NULL,?,?,0,?,?,NULL,0,NULL)", (sid, root_id, root, flag,
                        int(getattr(st, "st_birthtime", st.st_ctime)), int(st.st_mtime)))
         db.execute("INSERT INTO pending VALUES(?,?,?)", (sid, root_id, root))
         db.execute("COMMIT")
@@ -2487,6 +2487,18 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(translations)
             else:
                 self.send_json({"error": "Fichier de traductions introuvable"}, 404)
+        elif route.endswith(".js"):
+            js_path = HERE / route.lstrip("/")
+            if js_path.exists() and js_path.is_file():
+                content = js_path.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/javascript; charset=utf-8")
+                self.send_header("Content-Length", str(len(content)))
+                self.common_headers()
+                self.end_headers()
+                self.wfile.write(content)
+            else:
+                raise ApiError(404, "Fichier JavaScript introuvable")
         else:
             raise ApiError(404, "Route inconnue")
 
