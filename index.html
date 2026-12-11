@@ -4979,14 +4979,13 @@ document.querySelector('.tab[data-tab="duplicates"]').addEventListener("click", 
 (async function() {
   const i18n = new I18n();
   await i18n.load();
-  i18n.translatePage();
+  i18n.updateDOM();
   
   const selector = document.getElementById('langSelector');
   if (selector) {
     selector.value = i18n.currentLang;
     selector.addEventListener('change', (e) => {
       i18n.setLanguage(e.target.value);
-      i18n.translatePage();
     });
   }
 })();

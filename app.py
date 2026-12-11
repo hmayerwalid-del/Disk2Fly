@@ -2365,6 +2365,48 @@ def api_history_compare(data: dict) -> dict:
         }
 
 
+def api_interrupted_scans() -> dict:
+    """Retourne la liste des scans interrompus disponibles pour reprise."""
+    with closing(connect()) as db:
+        rows = db.execute(
+            "SELECT scan_id, root_path, started_at, file_count, folder_count "
+            "FROM scans WHERE status='interrupted' ORDER BY started_at DESC"
+        ).fetchall()
+        
+        return {
+            "scans": [{
+                "scan_id": r[0],
+                "root": r[1],
+                "started": r[2],
+                "files": r[3],
+                "folders": r[4]
+            } for r in rows]
+        }
+
+
+def api_resume_checkpoint(data: dict) -> dict:
+    """Reprend un scan interrompu depuis son dernier checkpoint."""
+    scan_id = data.get("scan_id", "")
+    if not scan_id:
+        raise ApiError(400, "scan_id requis")
+    
+    # TODO: Implémenter la logique de reprise
+    return {"ok": True, "message": "Reprise non implémentée"}
+
+
+def api_ignore_checkpoint(data: dict) -> dict:
+    """Ignore un checkpoint et marque le scan comme abandonné."""
+    scan_id = data.get("scan_id", "")
+    if not scan_id:
+        raise ApiError(400, "scan_id requis")
+    
+    with closing(connect()) as db:
+        db.execute("UPDATE scans SET status='abandoned' WHERE scan_id=?", (scan_id,))
+        db.commit()
+    
+    return {"ok": True}
+
+
 # ───────────────────────── HTTP ─────────────────────────
 CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; "
        "connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
@@ -2487,6 +2529,27 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(translations)
             else:
                 self.send_json({"error": "Fichier de traductions introuvable"}, 404)
+        elif route == "/api/disks":
+            # Return available disks (stub implementation)
+            try:
+                import string
+                import platform
+                if platform.system() == "Windows":
+                    import ctypes
+                    drives = []
+                    bitmask = ctypes.windll.kernel32.GetLogicalDrives()
+                    for letter in string.ascii_uppercase:
+                        if bitmask & 1:
+                            drives.append({"path": f"{letter}:\\", "label": letter})
+                        bitmask >>= 1
+                    self.send_json({"disks": drives})
+                else:
+                    self.send_json({"disks": [{"path": "/", "label": "Root"}]})
+            except Exception:
+                self.send_json({"disks": []})
+        elif route == "/api/operations/log":
+            # Return operations log (stub implementation)
+            self.send_json({"operations": [], "read_only": True})
         elif route.endswith(".js"):
             js_path = (HERE / route.lstrip("/")).resolve()
             # Security: Prevent directory traversal
