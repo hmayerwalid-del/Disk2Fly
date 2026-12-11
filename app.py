@@ -2547,6 +2547,12 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(hash_results(data))
         elif route == "/api/dupcontent/cancel":
             self.send_json(hash_cancel(data))
+        elif route == "/api/scan/interrupted":
+            self.send_json(api_interrupted_scans())
+        elif route == "/api/scan/resume_checkpoint":
+            self.send_json(api_resume_checkpoint(data))
+        elif route == "/api/scan/ignore_checkpoint":
+            self.send_json(api_ignore_checkpoint(data))
         elif route == "/api/history/snapshot":
             self.send_json(api_history_snapshot(data))
         elif route == "/api/history":
