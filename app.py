@@ -104,6 +104,15 @@ CREATE TABLE IF NOT EXISTS baseline(
     PRIMARY KEY(sid, id)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS baseline_info(
     sid INTEGER PRIMARY KEY, taken TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'scan');
+CREATE TABLE IF NOT EXISTS history(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    timestamp INTEGER NOT NULL,
+    root TEXT NOT NULL,
+    total_size INTEGER NOT NULL,
+    free_space INTEGER NOT NULL,
+    file_count INTEGER NOT NULL,
+    snapshot_data TEXT);
+CREATE INDEX IF NOT EXISTS history_root ON history(root, timestamp DESC);
 """
 
 
@@ -1978,6 +1987,181 @@ def delete_scans(sid_value, completed: bool) -> dict:
     return {"ok": True, "deleted": len(ids), "ids": [str(i) for i in ids]}
 
 
+# ───────────────────────── HISTORY TRACKER ─────────────────────────
+def api_history_snapshot(data: dict) -> dict:
+    """Enregistre un snapshot de l'historique pour un dossier donné."""
+    root = str(data.get("root", "")).strip()
+    if not root or not os.path.exists(root):
+        raise ApiError(400, "Chemin de racine invalide")
+    
+    sid = data.get("scan_id")
+    if sid:
+        sid = parse_sid(sid)
+        with closing(connect()) as db:
+            scan = db.execute("SELECT * FROM scans WHERE id=?", (sid,)).fetchone()
+            if not scan or scan["status"] != "done":
+                raise ApiError(400, "Analyse non terminée ou introuvable")
+            
+            # Récupérer les informations de l'analyse
+            total_size = scan["bytes"]
+            file_count = scan["files"]
+            
+            # Obtenir l'espace libre du disque
+            try:
+                stat = shutil.disk_usage(root)
+                free_space = stat.free
+            except OSError:
+                free_space = 0
+            
+            # Préparer les données du snapshot (top 50 dossiers)
+            top_folders = []
+            rows = db.execute(
+                "SELECT id,name,size FROM entries WHERE sid=? AND fl&2=2 AND parent IS NOT NULL "
+                "ORDER BY size DESC LIMIT 50", (sid,)).fetchall()
+            dirs = dir_paths(db, sid)
+            for row in rows:
+                if row[0] in dirs:
+                    top_folders.append({"path": dirs[row[0]], "name": row[1], "size": row[2]})
+            
+            snapshot_data = json.dumps({
+                "top_folders": top_folders,
+                "scan_id": sid,
+                "stats": json.loads(scan["stats_json"] or "{}")
+            }, ensure_ascii=False)
+            
+            # Enregistrer dans history
+            timestamp = int(time.time())
+            db.execute(
+                "INSERT INTO history (timestamp, root, total_size, free_space, file_count, snapshot_data) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (timestamp, root, total_size, free_space, file_count, snapshot_data))
+            db.execute("COMMIT")
+            
+            return {"ok": True, "timestamp": timestamp}
+    else:
+        raise ApiError(400, "scan_id requis")
+
+
+def api_history_get(data: dict) -> dict:
+    """Récupère l'historique pour un dossier donné."""
+    root = str(data.get("root", "")).strip()
+    if not root:
+        raise ApiError(400, "Paramètre root requis")
+    
+    limit = to_int(data.get("limit"), 50, 1, 500)
+    
+    with closing(connect()) as db:
+        rows = db.execute(
+            "SELECT id, timestamp, total_size, free_space, file_count, snapshot_data "
+            "FROM history WHERE root=? ORDER BY timestamp DESC LIMIT ?",
+            (root, limit)).fetchall()
+        
+        history = []
+        for row in rows:
+            snapshot = {
+                "id": row[0],
+                "timestamp": row[1],
+                "date": fmt_ts(row[1]),
+                "total_size": row[2],
+                "free_space": row[3],
+                "file_count": row[4]
+            }
+            if row[5]:
+                try:
+                    snapshot["data"] = json.loads(row[5])
+                except json.JSONDecodeError:
+                    snapshot["data"] = {}
+            history.append(snapshot)
+        
+        return {"root": root, "history": history, "count": len(history)}
+
+
+def api_history_compare(data: dict) -> dict:
+    """Compare deux snapshots de l'historique."""
+    root = str(data.get("root", "")).strip()
+    if not root:
+        raise ApiError(400, "Paramètre root requis")
+    
+    ts1 = to_int(data.get("date1"), 0, 0, 1 << 62)
+    ts2 = to_int(data.get("date2"), 0, 0, 1 << 62)
+    
+    if not ts1 or not ts2:
+        raise ApiError(400, "Paramètres date1 et date2 requis")
+    
+    with closing(connect()) as db:
+        snap1 = db.execute(
+            "SELECT timestamp, total_size, free_space, file_count, snapshot_data "
+            "FROM history WHERE root=? AND timestamp=?", (root, ts1)).fetchone()
+        snap2 = db.execute(
+            "SELECT timestamp, total_size, free_space, file_count, snapshot_data "
+            "FROM history WHERE root=? AND timestamp=?", (root, ts2)).fetchone()
+        
+        if not snap1 or not snap2:
+            raise ApiError(404, "Snapshot introuvable")
+        
+        # Calculer les différences
+        size_diff = snap2[1] - snap1[1]
+        free_diff = snap2[2] - snap1[2]
+        files_diff = snap2[3] - snap1[3]
+        
+        # Analyser les dossiers à croissance rapide
+        growing_folders = []
+        if snap1[4] and snap2[4]:
+            try:
+                data1 = json.loads(snap1[4])
+                data2 = json.loads(snap2[4])
+                folders1 = {f["path"]: f["size"] for f in data1.get("top_folders", [])}
+                folders2 = {f["path"]: f["size"] for f in data2.get("top_folders", [])}
+                
+                for path, size2 in folders2.items():
+                    size1 = folders1.get(path, 0)
+                    if size1 > 0:
+                        growth = size2 - size1
+                        growth_pct = (growth / size1) * 100 if size1 else 0
+                        
+                        # Détecter croissance rapide (>10% ou >1GB)
+                        time_diff = snap2[0] - snap1[0]
+                        days = time_diff / 86400 if time_diff > 0 else 1
+                        weekly_growth = (growth_pct / days) * 7
+                        
+                        if weekly_growth > 10 or growth > 1073741824:
+                            growing_folders.append({
+                                "path": path,
+                                "size_before": size1,
+                                "size_after": size2,
+                                "growth": growth,
+                                "growth_pct": round(growth_pct, 2),
+                                "weekly_growth_pct": round(weekly_growth, 2)
+                            })
+                
+                growing_folders.sort(key=lambda x: -x["growth"])
+            except (json.JSONDecodeError, KeyError):
+                pass
+        
+        # Alerte espace libre
+        try:
+            stat = shutil.disk_usage(root)
+            free_pct = (stat.free / stat.total) * 100 if stat.total > 0 else 0
+            low_space_alert = free_pct < 10
+        except OSError:
+            low_space_alert = False
+            free_pct = 0
+        
+        return {
+            "root": root,
+            "date1": fmt_ts(ts1),
+            "date2": fmt_ts(ts2),
+            "timestamp1": ts1,
+            "timestamp2": ts2,
+            "size_diff": size_diff,
+            "free_diff": free_diff,
+            "files_diff": files_diff,
+            "growing_folders": growing_folders[:20],
+            "low_space_alert": low_space_alert,
+            "free_space_pct": round(free_pct, 2)
+        }
+
+
 # ───────────────────────── HTTP ─────────────────────────
 CSP = ("default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; "
        "connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
@@ -2160,6 +2344,12 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(hash_results(data))
         elif route == "/api/dupcontent/cancel":
             self.send_json(hash_cancel(data))
+        elif route == "/api/history/snapshot":
+            self.send_json(api_history_snapshot(data))
+        elif route == "/api/history":
+            self.send_json(api_history_get(data))
+        elif route == "/api/history/compare":
+            self.send_json(api_history_compare(data))
         elif route == "/api/open":
             open_location(str(data.get("path", "")))
             self.send_json({"ok": True})
