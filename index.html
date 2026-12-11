@@ -621,7 +621,7 @@ html:root body .toolbar{scrollbar-width:auto}
 <details class="exclude-panel" id="excludePanel"><summary><span>Exclusions du scan</span><small>Dossiers multiples · extensions · dates · tailles</small></summary><div class="exclude-groups"><section class="exclude-block"><h4>Chemins et types</h4><div class="field"><div class="exclude-label-row"><label>Dossiers / chemins à ignorer</label><button class="exclude-add" id="addFolderExclude" type="button">＋ Ajouter</button></div><div id="folderExcludeList" class="folder-exclude-list"></div><p class="exclude-help">Un dossier ignoré entraîne l’exclusion de tout son contenu. Saisissez un chemin ou un motif par ligne.</p></div><div class="field extension-field"><label>Extensions à ignorer</label><input id="excludeExtensions" placeholder="tmp ; log ; bak"></div><label class="checkline exclude-system"><input id="excludeSystem" type="checkbox"> Ignorer les éléments système</label></section><section class="exclude-block"><h4>Période et taille</h4><div class="exclude-subgroup"><label class="exclude-group-label">Exclure les fichiers modifiés entre</label><div class="grid2"><input id="excludeDateFrom" type="date" aria-label="Date de début à exclure"><input id="excludeDateTo" type="date" aria-label="Date de fin à exclure"></div></div><div class="exclude-subgroup"><label class="exclude-group-label">Ignorer les fichiers hors de cette taille</label><div class="size-stack"><div class="size-field"><input id="excludeMinSize" type="number" min="0" step="any" inputmode="decimal" placeholder="Minimum"><select id="excludeMinSizeUnit" aria-label="Unité"><option value="1">octets</option><option value="1024">Ko</option><option value="1048576" selected>Mo</option><option value="1073741824">Go</option><option value="1099511627776">To</option></select></div><div class="size-field"><input id="excludeMaxSize" type="number" min="0" step="any" inputmode="decimal" placeholder="Maximum"><select id="excludeMaxSizeUnit" aria-label="Unité"><option value="1">octets</option><option value="1024">Ko</option><option value="1048576" selected>Mo</option><option value="1073741824">Go</option><option value="1099511627776">To</option></select></div></div></div><p class="exclude-help">Les limites de taille définissent la plage conservée. Les règles sont enregistrées avec le scan et reprises automatiquement.</p></section></div></details>
 <div id="resumeNotice" class="resume-notice" hidden><span><b>Scan incomplet sauvegardé</b><small id="resumeText">Vous pouvez reprendre là où il s’est arrêté.</small></span><button class="primary" id="resumeBtn">Reprendre le scan</button></div>
 <section class="stats"><div class="card stat accent-a"><small>Fichiers</small><strong id="statFiles">—</strong></div><div class="card stat accent-b"><small>Dossiers</small><strong id="statFolders">—</strong></div><div class="card stat accent-c"><small>Espace total</small><strong id="statSize">—</strong></div><div class="card stat accent-d"><small>Dans la vue</small><strong id="statShown">—</strong></div></section>
-<div class="tabs" role="tablist" aria-label="Pages statistiques"><button class="tab active" data-tab="explorer" role="tab" id="tab-explorer" aria-controls="explorerView" aria-selected="true" tabindex="0" data-i18n="explorer">Explorateur</button><button class="tab" data-tab="dashboard" role="tab" id="tab-dashboard" aria-controls="dashboardView" aria-selected="false" tabindex="-1">📊 Dashboard</button><button class="tab" data-tab="duplicates" role="tab" id="tab-duplicates" aria-controls="duplicatesView" aria-selected="false" tabindex="-1">Doublons</button><button class="tab" data-tab="cleanup" role="tab" id="tab-cleanup" aria-controls="cleanupView" aria-selected="false" tabindex="-1">Nettoyage</button><button class="tab" data-tab="top" role="tab" id="tab-top" aria-controls="topView" aria-selected="false" tabindex="-1">Plus gros éléments</button><button class="tab" data-tab="changes" role="tab" id="tab-changes" aria-controls="changesView" aria-selected="false" tabindex="-1">Changements</button><button class="tab" data-tab="treemap" role="tab" id="tab-treemap" aria-controls="treemapView" aria-selected="false" tabindex="-1">Treemap</button><button class="tab" data-tab="extensions" role="tab" id="tab-extensions" aria-controls="extensionsView" aria-selected="false" tabindex="-1">Extensions</button><button class="tab" data-tab="owners" role="tab" id="tab-owners" aria-controls="ownersView" aria-selected="false" tabindex="-1">Système / utilisateur</button><button class="tab" data-tab="periods" role="tab" id="tab-periods" aria-controls="periodsView" aria-selected="false" tabindex="-1">Par période</button><button class="tab" data-tab="sizes" role="tab" id="tab-sizes" aria-controls="sizesView" aria-selected="false" tabindex="-1">Par taille</button><button class="tab" data-tab="favorites" role="tab" id="tab-favorites" aria-controls="favoritesView" aria-selected="false" tabindex="-1">★ Favoris <span class="fav-count" id="favTabCount" hidden>0</span></button></div>
+<div class="tabs" role="tablist" aria-label="Pages statistiques"><button class="tab active" data-tab="explorer" role="tab" id="tab-explorer" aria-controls="explorerView" aria-selected="true" tabindex="0" data-i18n="explorer">Explorateur</button><button class="tab" data-tab="dashboard" role="tab" id="tab-dashboard" aria-controls="dashboardView" aria-selected="false" tabindex="-1">📊 Dashboard</button><button class="tab" data-tab="duplicates" role="tab" id="tab-duplicates" aria-controls="duplicatesView" aria-selected="false" tabindex="-1">Doublons</button><button class="tab" data-tab="cleanup" role="tab" id="tab-cleanup" aria-controls="cleanupView" aria-selected="false" tabindex="-1">Nettoyage</button><button class="tab" data-tab="top" role="tab" id="tab-top" aria-controls="topView" aria-selected="false" tabindex="-1">Plus gros éléments</button><button class="tab" data-tab="changes" role="tab" id="tab-changes" aria-controls="changesView" aria-selected="false" tabindex="-1">Changements</button><button class="tab" data-tab="treemap" role="tab" id="tab-treemap" aria-controls="treemapView" aria-selected="false" tabindex="-1">Treemap</button><button class="tab" data-tab="extensions" role="tab" id="tab-extensions" aria-controls="extensionsView" aria-selected="false" tabindex="-1">Extensions</button><button class="tab" data-tab="owners" role="tab" id="tab-owners" aria-controls="ownersView" aria-selected="false" tabindex="-1">Système / utilisateur</button><button class="tab" data-tab="periods" role="tab" id="tab-periods" aria-controls="periodsView" aria-selected="false" tabindex="-1">Par période</button><button class="tab" data-tab="sizes" role="tab" id="tab-sizes" aria-controls="sizesView" aria-selected="false" tabindex="-1">Par taille</button><button class="tab" data-tab="favorites" role="tab" id="tab-favorites" aria-controls="favoritesView" aria-selected="false" tabindex="-1">★ Favoris <span class="fav-count" id="favTabCount" hidden>0</span></button><button class="tab" data-tab="heatmap" role="tab" id="tab-heatmap" aria-controls="heatmapView" aria-selected="false" tabindex="-1">🔥 Heatmap</button></div>
 <section id="explorerView" class="layout tab-view" role="tabpanel" aria-labelledby="tab-explorer"><aside class="card filters" id="filtersPanel" tabindex="-1"><h3 class="card-title" data-i18n="filters">Filtres <button class="secondary" id="resetFilters" style="padding:5px 8px;font-size:10px">Réinitialiser</button></h3>
 <div class="field saved-filters"><label>FILTRES ENREGISTRÉS</label><div class="sf-row"><select id="savedFilters" aria-label="Filtres enregistrés"><option value="">— Filtres enregistrés —</option></select><button type="button" class="secondary" id="sfDelete" title="Supprimer le filtre choisi" aria-label="Supprimer le filtre choisi" disabled>✕</button></div><div class="sf-row"><input id="sfName" placeholder="Nom, ex. Vidéos &gt; 500 Mo" maxlength="60" aria-label="Nom du filtre"><button type="button" class="secondary" id="sfSave" title="Enregistrer la recherche, la taille, la date et le type actuels">Enregistrer</button></div></div>
 <div class="field"><label for="search">RECHERCHE RAPIDE</label><input id="search" placeholder="ext:pdf -chemin:cache taille:>10Mo"><div class="query-help">Mots libres · ext:pdf · chemin:docs · taille:&gt;10Mo · date:2025 · -ext:tmp</div></div>
@@ -734,6 +734,47 @@ html:root body .toolbar{scrollbar-width:auto}
 <div class="card dup-controls"><div class="dup-row"><span class="dup-label">Filtrer :</span><input id="favQ" placeholder="Nom ou chemin contient…" aria-label="Filtrer les favoris"><span class="muted" style="font-size:11px">Un clic sur une ligne ouvre l’élément dans l’Explorateur de l’application. Les favoris restent enregistrés dans ce navigateur ; « Exporter en JSON » permet de les sauvegarder ou de les reprendre sur une autre machine.</span></div></div>
 <div class="card table-card"><div class="table-scroll"><table><thead><tr><th style="width:30px"></th><th class="favsort" data-k="name">Nom</th><th class="favsort" data-k="size">Taille</th><th>Type</th><th class="favsort" data-k="group">Groupe</th><th class="favsort" data-k="modified">Modifié</th><th>Chemin</th><th style="width:70px"></th></tr></thead><!--Catégorie remplacée par Groupe pour laisser la place --><tbody id="favRows"></tbody></table><div class="empty" id="favEmpty"><strong>Aucun favori</strong>Sélectionnez des éléments dans l’Explorateur et cliquez « ★ Ajouter aux favoris ».</div></div></div>
 </section>
+
+<section id="heatmapView" class="tab-view stats-page" role="tabpanel" aria-labelledby="tab-heatmap" hidden>
+<div class="page-heading">
+<div>
+<span class="eyebrow">Visualisation temporelle</span>
+<h2>Disk Heatmap</h2>
+<p>Visualisez vos fichiers selon leur ancienneté et identifiez l'espace récupérable</p>
+</div>
+</div>
+
+<div class="card" style="padding:14px 16px;margin-bottom:12px">
+<div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center">
+<div class="field" style="margin:0;min-width:200px">
+<label>Âge minimum (jours)</label>
+<input type="number" id="heatmapMinAge" value="0" min="0" step="30" placeholder="0" style="padding:8px 10px">
+</div>
+<div class="field" style="margin:0;min-width:250px">
+<label>Taille minimale</label>
+<div style="display:flex;gap:6px">
+<input type="number" id="heatmapMinSize" value="0" min="0" step="10" placeholder="0" style="padding:8px 10px;flex:1">
+<select id="heatmapSizeUnit" style="padding:8px 10px;width:70px">
+<option value="Ko">Ko</option>
+<option value="Mo" selected>Mo</option>
+<option value="Go">Go</option>
+</select>
+</div>
+</div>
+<button class="secondary" id="heatmapReset" style="padding:8px 14px;margin-top:18px">Réinitialiser</button>
+</div>
+<div id="heatmapLegend" style="margin-top:8px;padding-top:12px;border-top:1px solid var(--line)"></div>
+</div>
+
+<div id="heatmapStats" style="margin-bottom:12px"></div>
+
+<div class="card" style="padding:12px;overflow:hidden">
+<div id="heatmapContainer" style="min-height:400px">
+<div class="empty"><strong>Aucune analyse disponible</strong>Lancez un scan pour voir le heatmap</div>
+</div>
+</div>
+</section>
+
 </main>
 <footer class="pied">Disk2Fly · Analyseur de disque · traitement 100 % local</footer>
 <svg class="wm" viewBox="0 0 600 180" aria-hidden="true"><text x="307" y="117" text-anchor="middle" fill="#33269f" >by HW</text><text x="306" y="116" text-anchor="middle" fill="#33269f" >by HW</text><text x="305" y="115" text-anchor="middle" fill="#33269f" >by HW</text><text x="304" y="114" text-anchor="middle" fill="#33269f" >by HW</text><text x="303" y="113" text-anchor="middle" fill="#33269f" >by HW</text><text x="302" y="112" text-anchor="middle" fill="#33269f" >by HW</text><text x="301" y="111" text-anchor="middle" fill="#33269f" >by HW</text><text x="300" y="110" text-anchor="middle" fill="#8577fa" stroke="#ffffff" stroke-width="1.5">by HW</text></svg>
@@ -4180,6 +4221,11 @@ document.querySelector('.tab[data-tab="treemap"]').addEventListener("click", () 
   if (TM.scan !== jobId) TM.id = null;
   tmLoad(); /* requête légère : on recharge à chaque ouverture (le scan a pu avancer) et on garde le dossier courant */
 });
+document.querySelector('.tab[data-tab="heatmap"]').addEventListener("click", () => {
+  if (typeof refreshHeatmap === 'function') {
+    refreshHeatmap();
+  }
+});
 $("hideSystem").addEventListener("change", () => {
   if (!$("treemapView").hidden) tmLoad();
   else TM.scan = "";
@@ -4949,6 +4995,7 @@ document.querySelector('.tab[data-tab="duplicates"]').addEventListener("click", 
 <script src="media/refresh-stats-ui.js"></script>
 <script src="hover-preview.js"></script>
 <script src="dashboard.js"></script>
+<script src="heatmap.js"></script>
 
 <script>
 // Déclencher les graphiques du dashboard quand un scan est chargé
