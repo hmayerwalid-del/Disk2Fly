@@ -2488,7 +2488,10 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 self.send_json({"error": "Fichier de traductions introuvable"}, 404)
         elif route.endswith(".js"):
-            js_path = HERE / route.lstrip("/")
+            js_path = (HERE / route.lstrip("/")).resolve()
+            # Security: Prevent directory traversal
+            if not str(js_path).startswith(str(HERE.resolve())):
+                raise ApiError(403, "Accès refusé")
             if js_path.exists() and js_path.is_file():
                 content = js_path.read_bytes()
                 self.send_response(200)
