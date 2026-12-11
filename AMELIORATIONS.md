@@ -347,11 +347,11 @@
 
 | Phase | Tâches totales | Terminées | En cours | Progression |
 |-------|---------------|-----------|----------|-------------|
-| Phase 1 : Rapide | 5 | 4 | 1 | ████████░░ 80% |
-| Phase 2 : Fonctionnalités | 4 | 0 | 0 | ░░░░░░░░░░ 0% |
-| Phase 3 : Moteur | 5 | 0 | 0 | ░░░░░░░░░░ 0% |
-| Phase 4 : Distribution | 5 | 0 | 0 | ░░░░░░░░░░ 0% |
-| **TOTAL** | **19** | **4** | **1** | ███░░░░░░░ 25% |
+| Phase 1 : Rapide | 5 | 5 | 0 | ██████████ 100% |
+| Phase 2 : Fonctionnalités | 4 | 2 | 1 | █████░░░░░ 50% |
+| Phase 3 : Moteur | 5 | 0 | 2 | ░░░░░░░░░░ 0% |
+| Phase 4 : Distribution | 5 | 0 | 1 | ░░░░░░░░░░ 0% |
+| **TOTAL** | **19** | **7** | **4** | █████░░░░░ 37% |
 
 ---
 
@@ -401,11 +401,10 @@
 
 ---
 
-**Dernière mise à jour** : 2025-01-23 - Phase 1 bientôt terminée ! 🎉
-- ✅ Phase 1.1 : Multilingue terminé (35 min) 
-- ✅ Phase 1.3 : Filtres instantanés terminé (45 min)
-- ✅ Phase 1.4 : Aperçu hover terminé (50 min)
-- 🔄 Phase 1.2 : Dashboard amélioré (finalisation en cours)
-- 📊 **Progression globale : 25%** (4/19 complètes + 1 en cours)
-- 📦 **13 fichiers créés** (4 modules JS + 9 docs + 1 script automatisation)
-- 🚀 **Script automatique** : apply-improvements.ps1 (applique tout en 1 clic)
+**Dernière mise à jour** : 2025-01-23 - Phase 1 terminée ! 🎉
+- ✅ Phase 1 : 100% complète (5/5)
+- ✅ Phase 2 : 50% complète (2/4) - Heatmap ✅ + Cleanup Assistant ✅
+- 🔄 En cours : History Tracker + Real Disk Size + Symlinks + I18n complet
+- 📊 **Progression globale : 37%** (7/19 complètes + 4 en cours)
+- 📦 **Fichiers créés** : heatmap.js, cleanup-assistant.js, hover-preview.js, dashboard.js, i18n.js, instant-filters.js
+- 🚀 **Documentation** : HEATMAP.md, CLEANUP_ASSISTANT.md, et plus

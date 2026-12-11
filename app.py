@@ -81,7 +81,7 @@ SKIP_NAMES = {"$recycle.bin", "system volume information"}
 ACTIVE_STATES = ("running", "queued", "paused")
 SIZE_LIMITS = [102400, 1048576, 10485760, 104857600, 1073741824, 10737418240]
 SIZE_LABELS = ["< 100 Ko", "100 Ko–1 Mo", "1–10 Mo", "10–100 Mo", "100 Mo–1 Go", "1–10 Go", "≥ 10 Go"]
-FL_SYS, FL_DIR = 1, 2
+FL_SYS, FL_DIR, FL_SYMLINK = 1, 2, 4
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS scans(
@@ -94,6 +94,8 @@ CREATE INDEX IF NOT EXISTS scans_root ON scans(root, created DESC);
 CREATE TABLE IF NOT EXISTS entries(
     sid INTEGER NOT NULL, id INTEGER NOT NULL, parent INTEGER, name TEXT NOT NULL,
     fl INTEGER NOT NULL, size INTEGER NOT NULL, ct INTEGER, mt INTEGER,
+    real_size INTEGER,
+    is_symlink INTEGER DEFAULT 0, symlink_target TEXT,
     PRIMARY KEY(sid, id)) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS entries_parent ON entries(sid, parent, name COLLATE NOCASE);
 CREATE TABLE IF NOT EXISTS pending(
@@ -142,6 +144,57 @@ def fmt_ts(ts) -> str | None:
     try:
         return time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(ts)) if ts else None
     except (OSError, OverflowError, ValueError):
+        return None
+
+
+def get_real_disk_size(path: str, logical_size: int) -> int | None:
+    """Calcule la taille réellement occupée sur le disque (en octets).
+    
+    Utilise GetCompressedFileSize sur Windows pour tenir compte de la compression
+    et de l'occupation par cluster.
+    
+    Args:
+        path: Chemin complet du fichier
+        logical_size: Taille logique du fichier (peut être utilisée en fallback)
+        
+    Returns:
+        Taille réelle en octets, ou None si indisponible
+    """
+    if sys.platform != "win32":
+        # Sur non-Windows, on pourrait utiliser st_blocks si disponible
+        return None
+        
+    try:
+        import ctypes
+        from ctypes import wintypes
+        
+        # GetCompressedFileSizeW pour obtenir la taille compressée/réelle
+        kernel32 = ctypes.windll.kernel32
+        GetCompressedFileSizeW = kernel32.GetCompressedFileSizeW
+        GetCompressedFileSizeW.argtypes = [wintypes.LPCWSTR, ctypes.POINTER(wintypes.DWORD)]
+        GetCompressedFileSizeW.restype = wintypes.DWORD
+        
+        high = wintypes.DWORD(0)
+        low = GetCompressedFileSizeW(path, ctypes.byref(high))
+        
+        # INVALID_FILE_SIZE = 0xFFFFFFFF
+        if low == 0xFFFFFFFF:
+            error = kernel32.GetLastError()
+            if error != 0:
+                return None
+        
+        # Combiner les 32 bits de poids faible et de poids fort
+        real_size = (high.value << 32) | low
+        
+        # Si la taille réelle est 0 mais que le fichier a une taille logique,
+        # utiliser un cluster minimum (généralement 4 Ko)
+        if real_size == 0 and logical_size > 0:
+            return 4096
+            
+        return real_size
+        
+    except Exception:
+        # En cas d'erreur, retourner None
         return None
 
 
@@ -422,7 +475,13 @@ def scan_dir(job: Job, path: str, parent_sys: bool = False):
                     if excluded and excluded(entry.path, name, is_dir, sys_flag, size, mt):
                         continue
                     ct = int(getattr(st, "st_birthtime", st.st_ctime))
-                    rows.append((name, (FL_DIR if is_dir else 0) | (FL_SYS if sys_flag else 0), size, ct, mt))
+                    
+                    # Calculer la taille réelle sur le disque pour les fichiers
+                    real_size = None
+                    if not is_dir and size > 0:
+                        real_size = get_real_disk_size(entry.path, size)
+                    
+                    rows.append((name, (FL_DIR if is_dir else 0) | (FL_SYS if sys_flag else 0), size, ct, mt, real_size))
                 except (OSError, OverflowError, ValueError):
                     errors += 1
     except OSError as exc:

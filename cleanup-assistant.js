@@ -58,7 +58,7 @@ class CleanupAssistant {
 
   async runSmartAnalysis() {
     if (!this.currentScanId) {
-      this.showToast('Veuillez d\'abord effectuer un scan de disque', 'warning');
+      this.showToast(window.i18n?.t('message_no_scan', 'Veuillez d\'abord effectuer un scan de disque'), 'warning');
       return;
     }
 
@@ -68,7 +68,7 @@ class CleanupAssistant {
     
     // Désactiver le bouton pendant l'analyse
     btn.disabled = true;
-    btn.textContent = 'Analyse en cours...';
+    btn.textContent = window.i18n?.t('scanning', 'Analyse en cours...');
     
     this.recommendations = [];
     this.selectedItems = new Set();
@@ -80,7 +80,7 @@ class CleanupAssistant {
       });
 
       if (!response.ok) {
-        throw new Error('Impossible de récupérer les données du scan');
+        throw new Error(window.i18n?.t('error_load_failed', 'Impossible de récupérer les données du scan'));
       }
 
       const data = await response.json();
@@ -94,29 +94,29 @@ class CleanupAssistant {
         this.renderRecommendations(listDiv);
         document.getElementById('acceptAllBtn').disabled = false;
       } else {
-        this.showToast('Aucune recommandation trouvée. Votre système est déjà propre !', 'success');
+        this.showToast(window.i18n?.t('message_system_clean', 'Aucune recommandation trouvée. Votre système est déjà propre !'), 'success');
         resultsDiv.hidden = true;
       }
 
     } catch (error) {
       console.error('Erreur lors de l\'analyse:', error);
-      this.showToast('Erreur lors de l\'analyse: ' + error.message, 'danger');
+      this.showToast(window.i18n?.t('error_scan_failed', 'Erreur lors de l\'analyse') + ': ' + error.message, 'danger');
       resultsDiv.hidden = true;
     } finally {
       btn.disabled = false;
-      btn.textContent = 'Analyser maintenant';
+      btn.textContent = window.i18n?.t('smart_cleanup_btn', 'Analyser maintenant');
     }
   }
 
   async analyzeForCleanup(data) {
     const entries = data.entries || [];
     const categories = {
-      caches: { items: [], size: 0, icon: '🗄️', label: 'Caches applicatifs', color: '#70a8ca' },
-      installers: { items: [], size: 0, icon: '📦', label: 'Anciens installateurs', color: '#e2a35e' },
-      devFolders: { items: [], size: 0, icon: '👨‍💻', label: 'Dossiers de développement', color: '#9b85be' },
-      oldDownloads: { items: [], size: 0, icon: '📥', label: 'Téléchargements anciens', color: '#d78d4a' },
-      tempVideos: { items: [], size: 0, icon: '🎬', label: 'Vidéos temporaires', color: '#ba4747' },
-      largeTemp: { items: [], size: 0, icon: '🗑️', label: 'Fichiers temporaires volumineux', color: '#8f98a3' }
+      caches: { items: [], size: 0, icon: '🗄️', labelKey: 'cleanup_caches', color: '#70a8ca' },
+      installers: { items: [], size: 0, icon: '📦', labelKey: 'cleanup_installers', color: '#e2a35e' },
+      devFolders: { items: [], size: 0, icon: '👨‍💻', labelKey: 'cleanup_dev_folders', color: '#9b85be' },
+      oldDownloads: { items: [], size: 0, icon: '📥', labelKey: 'cleanup_old_downloads', color: '#d78d4a' },
+      tempVideos: { items: [], size: 0, icon: '🎬', labelKey: 'cleanup_temp_videos', color: '#ba4747' },
+      largeTemp: { items: [], size: 0, icon: '🗑️', labelKey: 'cleanup_large_temp', color: '#8f98a3' }
     };
 
     const now = Date.now();
@@ -167,7 +167,7 @@ class CleanupAssistant {
       if (category.items.length > 0) {
         this.recommendations.push({
           id: key,
-          label: category.label,
+          label: window.i18n?.t(category.labelKey, category.labelKey),
           icon: category.icon,
           color: category.color,
           items: category.items.slice(0, 50), // Limiter à 50 items par catégorie
@@ -250,12 +250,12 @@ class CleanupAssistant {
       <div style="padding: 14px; background: linear-gradient(110deg, #f3efff, #eaf8f4); border-radius: 10px; margin-bottom: 14px;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
           <div>
-            <div style="font-size: 11px; color: #693b68; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em;">Résultat de l'analyse</div>
-            <div style="font-size: 20px; font-weight: 800; color: #a4373a; margin-top: 3px;">${this.formatSize(totalSize)} récupérables</div>
+            <div style="font-size: 11px; color: #693b68; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em;" data-i18n="analysis_results">${window.i18n?.t('analysis_results', 'Résultat de l\'analyse')}</div>
+            <div style="font-size: 20px; font-weight: 800; color: #a4373a; margin-top: 3px;">${this.formatSize(totalSize)} <span data-i18n="recoverable">${window.i18n?.t('recoverable', 'récupérables')}</span></div>
           </div>
           <div style="text-align: right;">
-            <div style="font-size: 11px; color: #693b68; font-weight: 800;">Total</div>
-            <div style="font-size: 16px; font-weight: 700; color: #17152b;">${totalCount} éléments</div>
+            <div style="font-size: 11px; color: #693b68; font-weight: 800;" data-i18n="total">${window.i18n?.t('total', 'Total')}</div>
+            <div style="font-size: 16px; font-weight: 700; color: #17152b;">${totalCount} <span data-i18n="items">${window.i18n?.t('items', 'éléments')}</span></div>
           </div>
         </div>
       </div>
@@ -274,6 +274,8 @@ class CleanupAssistant {
   renderRecommendationCard(rec) {
     const previewItems = rec.items.slice(0, 5);
     const remainingCount = rec.totalCount - 5;
+    const itemsLabel = window.i18n?.t('items', 'éléments');
+    const selectAllLabel = window.i18n?.t('select_all_category', 'Tout sélectionner');
 
     return `
       <div class="cleanup-category" style="margin-bottom: 14px; border: 1px solid #d8d1e9; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 14px rgba(48, 32, 87, 0.08);">
@@ -282,12 +284,12 @@ class CleanupAssistant {
             <span style="font-size: 24px;">${rec.icon}</span>
             <div>
               <div style="font-size: 13px; font-weight: 800; color: #17152b;">${rec.label}</div>
-              <div style="font-size: 11px; color: #60647a; margin-top: 2px;">${rec.totalCount} élément(s) • ${this.formatSize(rec.totalSize)}</div>
+              <div style="font-size: 11px; color: #60647a; margin-top: 2px;">${rec.totalCount} ${itemsLabel} • ${this.formatSize(rec.totalSize)}</div>
             </div>
           </div>
           <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 6px 12px; border-radius: 8px; background: white; border: 1px solid ${rec.color}40;">
             <input type="checkbox" class="category-checkbox" data-category="${rec.id}" style="accent-color: ${rec.color};">
-            <span style="font-size: 12px; font-weight: 700; color: #17152b;">Tout sélectionner</span>
+            <span style="font-size: 12px; font-weight: 700; color: #17152b;">${selectAllLabel}</span>
           </label>
         </div>
         <div style="padding: 10px 15px; background: white;">
@@ -297,7 +299,7 @@ class CleanupAssistant {
           ${remainingCount > 0 ? `
             <div style="margin-top: 10px; padding: 8px; background: #f9f7fc; border-radius: 8px; text-align: center;">
               <button class="secondary show-more-btn" data-category="${rec.id}" style="padding: 5px 12px; font-size: 11px;">
-                Afficher ${remainingCount} élément(s) supplémentaire(s)
+                ${window.i18n?.t('show_more', 'Afficher {count} élément(s) supplémentaire(s)').replace('{count}', remainingCount)}
               </button>
             </div>
           ` : ''}
@@ -405,9 +407,11 @@ class CleanupAssistant {
   updateAcceptAllButton() {
     const acceptAllBtn = document.getElementById('acceptAllBtn');
     if (acceptAllBtn) {
+      const deleteText = window.i18n?.t('delete_selected_items', 'Supprimer {count} élément(s) sélectionné(s)');
+      const acceptText = window.i18n?.t('accept_all_recommendations', 'Accepter toutes les recommandations');
       acceptAllBtn.textContent = this.selectedItems.size > 0 
-        ? `Supprimer ${this.selectedItems.size} élément(s) sélectionné(s)` 
-        : 'Accepter toutes les recommandations';
+        ? deleteText.replace('{count}', this.selectedItems.size)
+        : acceptText;
     }
   }
 
@@ -506,20 +510,30 @@ class CleanupAssistant {
     return new Promise((resolve) => {
       const modal = document.createElement('div');
       modal.className = 'modal show';
+      
+      const title = window.i18n?.t('confirm_deletion_title', '⚠️ Confirmation de suppression');
+      const message = window.i18n?.t('confirm_deletion_message', 'Vous êtes sur le point de supprimer <strong>{count} élément(s)</strong> pour un total de <strong>{size}</strong>.')
+        .replace('{count}', count)
+        .replace('{size}', this.formatSize(size));
+      const info = window.i18n?.t('confirm_deletion_info', 'Les fichiers seront déplacés vers la corbeille et pourront être restaurés si nécessaire.');
+      const checkboxLabel = window.i18n?.t('confirm_deletion_checkbox', 'Je comprends que ces fichiers seront supprimés');
+      const cancelLabel = window.i18n?.t('cancel', 'Annuler');
+      const deleteLabel = window.i18n?.t('delete', 'Supprimer');
+      
       modal.innerHTML = `
         <div class="dialog">
-          <h3>⚠️ Confirmation de suppression</h3>
-          <p>Vous êtes sur le point de supprimer <strong>${count} élément(s)</strong> pour un total de <strong>${this.formatSize(size)}</strong>.</p>
-          <p>Les fichiers seront déplacés vers la corbeille et pourront être restaurés si nécessaire.</p>
+          <h3>${title}</h3>
+          <p>${message}</p>
+          <p>${info}</p>
           <div style="margin: 16px 0; padding: 12px; background: #fff4df; border: 1px solid #f1dba9; border-radius: 8px;">
             <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
               <input type="checkbox" id="confirmDeleteCheckbox" style="accent-color: #a4373a;">
-              <span style="font-size: 13px; color: #7c5924; font-weight: 700;">Je comprends que ces fichiers seront supprimés</span>
+              <span style="font-size: 13px; color: #7c5924; font-weight: 700;">${checkboxLabel}</span>
             </label>
           </div>
           <div class="dialog-actions">
-            <button class="secondary" id="cancelDelete">Annuler</button>
-            <button class="primary" id="confirmDelete" disabled style="background: #ba4747;">Supprimer</button>
+            <button class="secondary" id="cancelDelete">${cancelLabel}</button>
+            <button class="primary" id="confirmDelete" disabled style="background: #ba4747;">${deleteLabel}</button>
           </div>
         </div>
       `;
@@ -556,16 +570,21 @@ class CleanupAssistant {
     const modal = document.createElement('div');
     modal.className = 'modal show';
     modal.id = 'deletionProgressModal';
+    
+    const title = window.i18n?.t('deletion_in_progress', '🗑️ Suppression en cours');
+    const message = window.i18n?.t('deleting_items', 'Suppression de {count} élément(s)...').replace('{count}', count);
+    const wait = window.i18n?.t('please_wait', 'Veuillez patienter...');
+    
     modal.innerHTML = `
       <div class="dialog">
-        <h3>🗑️ Suppression en cours</h3>
-        <p>Suppression de ${count} élément(s)...</p>
+        <h3>${title}</h3>
+        <p>${message}</p>
         <div style="margin: 20px 0;">
           <div class="bar" style="height: 8px;">
             <i style="width: 50%; animation: progress-shine 1.5s linear infinite;"></i>
           </div>
         </div>
-        <p style="font-size: 12px; color: #60647a; text-align: center;">Veuillez patienter...</p>
+        <p style="font-size: 12px; color: #60647a; text-align: center;">${wait}</p>
       </div>
     `;
     
