@@ -2369,8 +2369,8 @@ def api_interrupted_scans() -> dict:
     """Retourne la liste des scans interrompus disponibles pour reprise."""
     with closing(connect()) as db:
         rows = db.execute(
-            "SELECT scan_id, root_path, started_at, file_count, folder_count "
-            "FROM scans WHERE status='interrupted' ORDER BY started_at DESC"
+            "SELECT id, root, created, files, folders "
+            "FROM scans WHERE status='interrupted' ORDER BY created DESC"
         ).fetchall()
         
         return {
@@ -2631,6 +2631,27 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(api_resume_checkpoint(data))
         elif route == "/api/scan/ignore_checkpoint":
             self.send_json(api_ignore_checkpoint(data))
+        elif route == "/api/disks":
+            # Return available disks (POST route)
+            try:
+                import string
+                import platform
+                if platform.system() == "Windows":
+                    import ctypes
+                    drives = []
+                    bitmask = ctypes.windll.kernel32.GetLogicalDrives()
+                    for letter in string.ascii_uppercase:
+                        if bitmask & 1:
+                            drives.append({"path": f"{letter}:\\", "label": letter})
+                        bitmask >>= 1
+                    self.send_json({"disks": drives})
+                else:
+                    self.send_json({"disks": [{"path": "/", "label": "Root"}]})
+            except Exception:
+                self.send_json({"disks": []})
+        elif route == "/api/operations/log":
+            # Return operations log (POST route)
+            self.send_json({"operations": [], "read_only": True})
         elif route == "/api/history/snapshot":
             self.send_json(api_history_snapshot(data))
         elif route == "/api/history":
