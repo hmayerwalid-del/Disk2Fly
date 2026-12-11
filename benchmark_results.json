@@ -1,0 +1,73 @@
+{
+  "timestamp": "2026-12-11 18:14:03",
+  "system": {
+    "platform": "win32",
+    "cpu_count": 8,
+    "has_psutil": true
+  },
+  "results": [
+    {
+      "name": "Performance du cache",
+      "duration": 0.28373193740844727,
+      "success": true,
+      "error": null,
+      "metrics": {
+        "iterations": 10000,
+        "sans_cache_ms": 266.1900520324707,
+        "avec_cache_ms": 17.360925674438477,
+        "speedup": "15.3x",
+        "cache_stats": {
+          "size": 1,
+          "hits": 9999,
+          "misses": 1,
+          "hit_rate": "100.0%"
+        }
+      }
+    },
+    {
+      "name": "Workers optimaux",
+      "duration": 0.0016257762908935547,
+      "success": true,
+      "error": null,
+      "metrics": {
+        "cpu_cores": 8,
+        "optimal_workers": 8,
+        "ratio": "1.0x",
+        "platform": "win32"
+      }
+    },
+    {
+      "name": "Opérations base de données",
+      "duration": 0.2771322727203369,
+      "success": true,
+      "error": null,
+      "metrics": {
+        "entries": 10000,
+        "insert_ms": 100.82769393920898,
+        "insert_per_sec": 99179,
+        "select_ms": 51.61929130554199,
+        "select_rows": 9995,
+        "update_ms": 4.599094390869141,
+        "delete_ms": 7.602691650390625,
+        "db_size": 4096,
+        "memory_delta": 2994176
+      }
+    },
+    {
+      "name": "Scan de fichiers",
+      "duration": 0.21323299407958984,
+      "success": true,
+      "error": null,
+      "metrics": {
+        "files": 95,
+        "directories": 10,
+        "total_size": 354304,
+        "errors": 0,
+        "files_per_sec": 11933,
+        "mb_per_sec": 42.443053517414874,
+        "memory_used": 24576,
+        "avg_cpu_percent": 92.0
+      }
+    }
+  ]
+}

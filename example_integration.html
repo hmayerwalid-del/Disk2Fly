@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Exemple d'Intégration - Virtual List</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background: #f5f5f5;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+        
+        .header {
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        
+        .header h1 {
+            margin: 0;
+            font-size: 24px;
+        }
+        
+        .stats {
+            display: flex;
+            gap: 20px;
+            margin-top: 10px;
+            font-size: 14px;
+        }
+        
+        .stat {
+            background: rgba(255,255,255,0.2);
+            padding: 8px 12px;
+            border-radius: 4px;
+        }
+        
+        .controls {
+            padding: 15px 20px;
+            background: #f8f9fa;
+            border-bottom: 1px solid #e0e0e0;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+        
+        button {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 4px;
+            background: #667eea;
+            color: white;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+        
+        button:hover {
+            background: #5568d3;
+            transform: translateY(-1px);
+        }
+        
+        button:active {
+            transform: translateY(0);
+        }
+        
+        button.secondary {
+            background: #6c757d;
+        }
+        
+        button.secondary:hover {
+            background: #5a6268;
+        }
+        
+        input, select {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        
+        .table-container {
+            height: 500px;
+            position: relative;
+        }
+        
+        /* Styles pour VirtualTable */
+        .vtable-header {
+            background: #f8f9fa;
+            border-bottom: 2px solid #667eea;
+        }
+        
+        .vtable-header-cell {
+            color: #495057;
+            font-weight: 600;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .vtable-row {
+            transition: background-color 0.15s;
+        }
+        
+        .vtable-row:hover {
+            background-color: #f1f3f5 !important;
+        }
+        
+        .vtable-cell {
+            color: #495057;
+        }
+        
+        .vlist-viewport::-webkit-scrollbar {
+            width: 10px;
+        }
+        
+        .vlist-viewport::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        
+        .vlist-viewport::-webkit-scrollbar-thumb {
+            background: #888;
+            border-radius: 5px;
+        }
+        
+        .vlist-viewport::-webkit-scrollbar-thumb:hover {
+            background: #555;
+        }
+        
+        .icon {
+            margin-right: 8px;
+        }
+        
+        .badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 3px;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+        
+        .badge-file {
+            background: #e3f2fd;
+            color: #1976d2;
+        }
+        
+        .badge-folder {
+            background: #fff3e0;
+            color: #f57c00;
+        }
+        
+        .size {
+            font-family: 'Consolas', monospace;
+            color: #6c757d;
+        }
+        
+        .footer {
+            padding: 15px 20px;
+            background: #f8f9fa;
+            border-top: 1px solid #e0e0e0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 13px;
+            color: #6c757d;
+        }
+        
+        .performance {
+            display: flex;
+            gap: 15px;
+        }
+        
+        .perf-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        
+        .perf-value {
+            font-weight: 600;
+            color: #667eea;
+        }
+        
+        .loading {
+            display: none;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(255,255,255,0.95);
+            padding: 20px 40px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            z-index: 1000;
+        }
+        
+        .loading.show {
+            display: block;
+        }
+        
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🚀 Exemple d'Intégration - Virtual List</h1>
+            <div class="stats">
+                <div class="stat">
+                    <span id="totalItems">0</span> éléments
+                </div>
+                <div class="stat">
+                    Rendu: <span id="renderedItems">0</span>
+                </div>
+                <div class="stat">
+                    FPS: <span id="fps">60</span>
+                </div>
+            </div>
+        </div>
+        
+        <div class="controls">
+            <button onclick="generateData()">Générer des Données</button>
+            <input type="number" id="dataCount" value="10000" min="100" max="1000000" placeholder="Nombre d'éléments">
+            
+            <button class="secondary" onclick="clearData()">Vider</button>
+            
+            <select id="sortBy" onchange="sortData()">
+                <option value="">Tri: Aucun</option>
+                <option value="name">Par Nom</option>
+                <option value="size">Par Taille</option>
+                <option value="type">Par Type</option>
+            </select>
+            
+            <button onclick="scrollToRandom()">Scroll Aléatoire</button>
+        </div>
+        
+        <div id="tableContainer" class="table-container">
+            <div class="loading" id="loading">
+                <div class="spinner"></div>
+                <div>Chargement...</div>
+            </div>
+        </div>
+        
+        <div class="footer">
+            <div class="performance">
+                <div class="perf-item">
+                    <span>Mémoire:</span>
+                    <span class="perf-value" id="memory">-</span>
+                </div>
+                <div class="perf-item">
+                    <span>Temps de rendu:</span>
+                    <span class="perf-value" id="renderTime">-</span>
+                </div>
+                <div class="perf-item">
+                    <span>Plage visible:</span>
+                    <span class="perf-value" id="visibleRange">-</span>
+                </div>
+            </div>
+            <div>
+                <strong>Virtual List</strong> - Optimisation Disk2Fly
+            </div>
+        </div>
+    </div>
+
+    <script src="virtual_list.js"></script>
+    <script>
+        let vtable = null;
+        let allData = [];
+        let frameCount = 0;
+        let lastTime = performance.now();
+        
+        // Générer des données de test
+        function generateTestData(count) {
+            const types = ['jpg', 'png', 'pdf', 'docx', 'xlsx', 'mp4', 'zip', 'txt'];
+            const folders = ['Documents', 'Images', 'Videos', 'Downloads', 'Desktop'];
+            const data = [];
+            
+            for (let i = 0; i < count; i++) {
+                const isFolder = Math.random() > 0.7;
+                const type = isFolder ? 'Dossier' : types[Math.floor(Math.random() * types.length)];
+                const size = isFolder ? 0 : Math.floor(Math.random() * 100000000);
+                
+                data.push({
+                    id: i,
+                    name: isFolder 
+                        ? `${folders[Math.floor(Math.random() * folders.length)]}_${i}`
+                        : `fichier_${i}.${type}`,
+                    size: size,
+                    type: type,
+                    kind: isFolder ? 'Dossier' : 'Fichier',
+                    modified: new Date(Date.now() - Math.random() * 365 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]
+                });
+            }
+            
+            return data;
+        }
+        
+        // Formater les bytes
+        function formatBytes(bytes) {
+            if (bytes === 0) return '-';
+            const k = 1024;
+            const sizes = ['B', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+        
+        // Initialiser la table virtuelle
+        function initTable(data) {
+            const container = document.getElementById('tableContainer');
+            
+            // Détruire l'ancienne instance
+            if (vtable) {
+                vtable.destroy();
+            }
+            
+            const startTime = performance.now();
+            
+            vtable = new VirtualTable(container, {
+                rowHeight: 36,
+                columns: [
+                    {
+                        key: 'name',
+                        label: 'Nom',
+                        flex: 2,
+                        sortable: true,
+                        render: (val, row) => {
+                            const icon = row.kind === 'Dossier' ? '📁' : '📄';
+                            return `<span class="icon">${icon}</span>${val}`;
+                        }
+                    },
+                    {
+                        key: 'size',
+                        label: 'Taille',
+                        flex: 1,
+                        sortable: true,
+                        render: (val) => `<span class="size">${formatBytes(val)}</span>`
+                    },
+                    {
+                        key: 'type',
+                        label: 'Type',
+                        flex: 1,
+                        render: (val, row) => {
+                            const badgeClass = row.kind === 'Dossier' ? 'badge-folder' : 'badge-file';
+                            return `<span class="badge ${badgeClass}">${val}</span>`;
+                        }
+                    },
+                    {
+                        key: 'modified',
+                        label: 'Modifié',
+                        flex: 1
+                    }
+                ],
+                data: data,
+                onSort: (key) => {
+                    sortData(key);
+                },
+                onScroll: (scrollTop, start, end) => {
+                    updateStats();
+                }
+            });
+            
+            const renderTime = performance.now() - startTime;
+            
+            allData = data;
+            updateStats();
+            document.getElementById('renderTime').textContent = `${renderTime.toFixed(2)}ms`;
+        }
+        
+        // Générer des données
+        function generateData() {
+            const count = parseInt(document.getElementById('dataCount').value) || 1000;
+            
+            const loading = document.getElementById('loading');
+            loading.classList.add('show');
+            
+            setTimeout(() => {
+                const data = generateTestData(count);
+                initTable(data);
+                loading.classList.remove('show');
+            }, 10);
+        }
+        
+        // Vider
+        function clearData() {
+            if (vtable) {
+                vtable.setData([]);
+                allData = [];
+                updateStats();
+            }
+        }
+        
+        // Trier
+        function sortData(key) {
+            if (!key) {
+                key = document.getElementById('sortBy').value;
+            }
+            
+            if (!key || !vtable) return;
+            
+            const startTime = performance.now();
+            
+            const sorted = [...allData].sort((a, b) => {
+                if (key === 'size') {
+                    return b[key] - a[key];
+                }
+                return String(a[key]).localeCompare(String(b[key]));
+            });
+            
+            vtable.setData(sorted);
+            allData = sorted;
+            
+            const renderTime = performance.now() - startTime;
+            document.getElementById('renderTime').textContent = `${renderTime.toFixed(2)}ms`;
+            updateStats();
+        }
+        
+        // Scroll aléatoire
+        function scrollToRandom() {
+            if (!vtable || allData.length === 0) return;
+            
+            const randomIndex = Math.floor(Math.random() * allData.length);
+            vtable.scrollToIndex(randomIndex);
+        }
+        
+        // Mettre à jour les stats
+        function updateStats() {
+            if (!vtable) return;
+            
+            document.getElementById('totalItems').textContent = allData.length.toLocaleString();
+            document.getElementById('renderedItems').textContent = vtable.getRenderedCount();
+            
+            const range = vtable.getVisibleRange();
+            document.getElementById('visibleRange').textContent = `${range.start}-${range.end}`;
+            
+            // Mémoire (approximation)
+            if (performance.memory) {
+                const usedMB = (performance.memory.usedJSHeapSize / 1024 / 1024).toFixed(1);
+                document.getElementById('memory').textContent = `${usedMB} MB`;
+            }
+        }
+        
+        // FPS Counter
+        function updateFPS() {
+            frameCount++;
+            const now = performance.now();
+            if (now >= lastTime + 1000) {
+                document.getElementById('fps').textContent = frameCount;
+                frameCount = 0;
+                lastTime = now;
+            }
+            requestAnimationFrame(updateFPS);
+        }
+        
+        // Init
+        updateFPS();
+        
+        // Générer des données au chargement
+        setTimeout(() => {
+            document.getElementById('dataCount').value = 1000;
+            generateData();
+        }, 100);
+    </script>
+</body>
+</html>
