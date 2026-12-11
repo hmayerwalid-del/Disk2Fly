@@ -115,6 +115,18 @@ CREATE TABLE IF NOT EXISTS history(
     file_count INTEGER NOT NULL,
     snapshot_data TEXT);
 CREATE INDEX IF NOT EXISTS history_root ON history(root, timestamp DESC);
+CREATE TABLE IF NOT EXISTS scan_checkpoints(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    scan_id TEXT NOT NULL,
+    sid INTEGER NOT NULL,
+    timestamp DATETIME NOT NULL,
+    last_path TEXT,
+    progress_percent REAL DEFAULT 0,
+    files_scanned INTEGER DEFAULT 0,
+    folders_scanned INTEGER DEFAULT 0,
+    status TEXT DEFAULT 'running');
+CREATE INDEX IF NOT EXISTS checkpoint_scan_id ON scan_checkpoints(scan_id, timestamp DESC);
+CREATE INDEX IF NOT EXISTS checkpoint_sid ON scan_checkpoints(sid, timestamp DESC);
 """
 
 
@@ -249,12 +261,102 @@ def init_storage() -> None:
         db.execute("PRAGMA journal_mode=WAL")
         db.execute("PRAGMA journal_size_limit=16777216")
         db.executescript(SCHEMA)
+        
+        # Migration : ajouter la colonne real_size si elle n'existe pas
+        try:
+            cols = [r[1] for r in db.execute("PRAGMA table_info(entries)")]
+            if "real_size" not in cols:
+                print("[Disk2Fly] Migration : ajout de la colonne real_size à la table entries")
+                db.execute("ALTER TABLE entries ADD COLUMN real_size INTEGER")
+        except sqlite3.Error as exc:
+            print(f"[Disk2Fly] Avertissement lors de la migration : {exc}")
+        
         db.execute("UPDATE scans SET status='interrupted', updated=? WHERE status IN ('running','queued')", (now(),))
         db.execute("DELETE FROM entries WHERE sid NOT IN (SELECT id FROM scans)")
         db.execute("DELETE FROM pending WHERE sid NOT IN (SELECT id FROM scans)")
         db.execute("DELETE FROM baseline WHERE sid NOT IN (SELECT id FROM scans)")
         db.execute("DELETE FROM baseline_info WHERE sid NOT IN (SELECT id FROM scans)")
+        # Nettoyage des checkpoints de plus de 7 jours
+        cutoff = datetime.now().timestamp() - (7 * 24 * 3600)
+        db.execute("DELETE FROM scan_checkpoints WHERE timestamp < datetime(?, 'unixepoch')", (cutoff,))
         shrink(db)
+
+
+def save_checkpoint(db: sqlite3.Connection, job: 'Job') -> None:
+    """Sauvegarde un checkpoint du scan en cours (<50ms).
+    
+    Args:
+        db: Connexion à la base de données
+        job: Job en cours d'exécution
+    """
+    try:
+        # Calculer le pourcentage approximatif de progression
+        # Basé sur le nombre de fichiers/dossiers scannés vs estimé
+        total_pending = db.execute("SELECT COUNT(*) FROM pending WHERE sid=?", (job.sid,)).fetchone()[0]
+        progress = 0.0
+        if job.files + job.folders > 0:
+            # Estimation approximative basée sur les éléments traités
+            processed = job.files + job.folders
+            estimated_total = processed + (total_pending * 10)  # Estimation: 10 items/dossier en moyenne
+            progress = min(99.0, (processed / estimated_total) * 100) if estimated_total > 0 else 0.0
+        
+        db.execute(
+            "INSERT INTO scan_checkpoints(scan_id, sid, timestamp, last_path, progress_percent, "
+            "files_scanned, folders_scanned, status) VALUES(?,?,datetime('now'),?,?,?,?,?)",
+            (job.scan_uuid, job.sid, job.current, progress, job.files, job.folders, 
+             'paused' if job.paused.is_set() else 'running')
+        )
+        db.execute("COMMIT") if db.in_transaction else None
+    except sqlite3.Error:
+        # En cas d'erreur, on continue le scan sans checkpoint
+        pass
+
+
+def get_interrupted_scans() -> list[dict]:
+    """Retourne la liste des scans interrompus qui peuvent être repris.
+    
+    Returns:
+        Liste des scans interrompus avec leurs informations
+    """
+    with closing(connect()) as db:
+        rows = db.execute("""
+            SELECT s.id, s.root, s.created, s.files, s.folders, s.bytes, 
+                   cp.scan_id, cp.last_path, cp.progress_percent, cp.timestamp
+            FROM scans s
+            LEFT JOIN scan_checkpoints cp ON cp.sid = s.id
+            WHERE s.status = 'interrupted'
+            AND cp.id = (SELECT MAX(id) FROM scan_checkpoints WHERE sid = s.id)
+            ORDER BY cp.timestamp DESC
+        """).fetchall()
+        
+        result = []
+        for row in rows:
+            result.append({
+                'sid': row[0],
+                'root': row[1],
+                'created': row[2],
+                'files': row[3] or 0,
+                'folders': row[4] or 0,
+                'bytes': row[5] or 0,
+                'scan_id': row[6],
+                'last_path': row[7],
+                'progress': round(row[8] or 0, 1),
+                'last_checkpoint': row[9]
+            })
+        return result
+
+
+def cleanup_scan_checkpoints(db: sqlite3.Connection, sid: int) -> None:
+    """Nettoie les checkpoints d'un scan terminé.
+    
+    Args:
+        db: Connexion à la base de données
+        sid: ID du scan
+    """
+    try:
+        db.execute("DELETE FROM scan_checkpoints WHERE sid=?", (sid,))
+    except sqlite3.Error:
+        pass
 
 
 def public(row) -> dict:
@@ -407,8 +509,9 @@ def make_excluder(rules: dict, root: str):
 
 
 class Job:
-    def __init__(self, sid: int, root: str, rules: dict, refresh: bool):
+    def __init__(self, sid: int, root: str, rules: dict, refresh: bool, include_symlinks: bool = False, scan_uuid: str | None = None):
         self.sid, self.root, self.refresh = sid, root, refresh
+        self.include_symlinks = include_symlinks
         self.excluder = make_excluder(rules, root)
         self.paused, self.cancel = threading.Event(), threading.Event()
         self.finishing = False            # True : scan terminé, il ne reste que le nettoyage
@@ -418,6 +521,8 @@ class Job:
         self.next_id, self.current, self.message = 1, "", ""
         self.live: dict = {}              # dossiers en cours de lecture (futures -> entrées), pour l'état « en cours »
         self.stats = Stats()
+        self.scan_uuid = scan_uuid or secrets.token_urlsafe(16)  # UUID unique pour ce scan
+        self.last_checkpoint = 0.0        # timestamp du dernier checkpoint
 
 
 JOBS: dict[int, Job] = {}
@@ -456,10 +561,34 @@ def scan_dir(job: Job, path: str, parent_sys: bool = False):
                     if not name.isascii():
                         name = name.encode("utf-8", "replace").decode("utf-8")   # surrogats isolés (Windows)
                     
-                    # Vérification étendue des dossiers à skip (optimisation #1)
+                    # Détection des liens symboliques et jonctions NTFS (Windows)
+                    is_symlink = False
+                    symlink_target = None
+                    include_symlinks = getattr(job, 'include_symlinks', False)
+                    
+                    # Détection de lien symbolique Unix/Linux
                     if stat.S_ISLNK(mode):
-                        continue
-                    if is_dir and (attrs & 0x400 or name.casefold() in SKIP_NAMES):
+                        is_symlink = True
+                        try:
+                            symlink_target = os.readlink(entry.path)
+                        except (OSError, ValueError):
+                            symlink_target = "[Lien symbolique]"
+                        if not include_symlinks:
+                            continue
+                    
+                    # Détection de jonction/reparse point NTFS (Windows)
+                    # FILE_ATTRIBUTE_REPARSE_POINT = 0x400
+                    if os.name == 'nt' and (attrs & 0x400) and not is_symlink:
+                        is_symlink = True
+                        try:
+                            symlink_target = os.readlink(entry.path)
+                        except (OSError, ValueError, NotImplementedError):
+                            symlink_target = "[Jonction NTFS]"
+                        if not include_symlinks:
+                            continue
+                    
+                    # Vérification étendue des dossiers à skip (optimisation #1)
+                    if is_dir and name.casefold() in SKIP_NAMES:
                         continue
                     if OPTIMIZATIONS_ENABLED and is_dir and should_skip_directory(name, entry.path, parent_sys):
                         continue
@@ -481,7 +610,9 @@ def scan_dir(job: Job, path: str, parent_sys: bool = False):
                     if not is_dir and size > 0:
                         real_size = get_real_disk_size(entry.path, size)
                     
-                    rows.append((name, (FL_DIR if is_dir else 0) | (FL_SYS if sys_flag else 0), size, ct, mt, real_size))
+                    # Construire la ligne avec les informations complètes
+                    fl = (FL_DIR if is_dir else 0) | (FL_SYS if sys_flag else 0) | (FL_SYMLINK if is_symlink else 0)
+                    rows.append((name, fl, size, ct, mt, real_size, is_symlink, symlink_target))
                 except (OSError, OverflowError, ValueError):
                     errors += 1
     except OSError as exc:
@@ -501,20 +632,26 @@ def apply_result(db, job: Job, dir_id: int, dir_path: str, res: dict, stack: lis
     existing = {}
     if job.refresh:
         existing = {r[0]: r for r in db.execute(
-            "SELECT name,id,fl,size,ct,mt FROM entries WHERE sid=? AND parent=?", (sid, dir_id))}
+            "SELECT name,id,fl,size,ct,mt,real_size FROM entries WHERE sid=? AND parent=?", (sid, dir_id))}
     inserts, updates, new_dirs, stale = [], [], [], []
     
     # Tracking pour les statistiques de refresh
     if not hasattr(job, 'refresh_stats'):
         job.refresh_stats = {'updated': 0, 'deleted': 0, 'added': 0}
     
-    for name, fl, size, ct, mt in res["rows"]:
+    for row_data in res["rows"]:
+        # Support both old format (6 fields) and new format (8 fields with symlink info)
+        if len(row_data) == 8:
+            name, fl, size, ct, mt, real_size, is_symlink, symlink_target = row_data
+        else:
+            name, fl, size, ct, mt, real_size = row_data
+            is_symlink, symlink_target = False, None
         old = existing.pop(name, None)
         if old and (old[2] & FL_DIR) == (fl & FL_DIR):
             child = old[1]
             kept = old[3] if fl & FL_DIR else size
-            if (old[2], old[3], old[4], old[5]) != (fl, kept, ct, mt):
-                updates.append((fl, kept, ct, mt, sid, child))
+            if (old[2], old[3], old[4], old[5], old[6] if len(old) > 6 else None) != (fl, kept, ct, mt, real_size):
+                updates.append((fl, kept, ct, mt, real_size, sid, child))
                 if job.refresh:
                     job.refresh_stats['updated'] += 1
             if not fl & FL_DIR:
@@ -523,7 +660,7 @@ def apply_result(db, job: Job, dir_id: int, dir_path: str, res: dict, stack: lis
             if old:
                 stale.append(old)
             child, job.next_id = job.next_id, job.next_id + 1
-            inserts.append((sid, child, dir_id, name, fl, size, ct, mt))
+            inserts.append((sid, child, dir_id, name, fl, size, ct, mt, real_size, is_symlink, symlink_target))
             if fl & FL_DIR:
                 job.folders += 1
             else:
@@ -546,8 +683,8 @@ def apply_result(db, job: Job, dir_id: int, dir_path: str, res: dict, stack: lis
         if job.refresh:
             job.refresh_stats['deleted'] += 1
     
-    db.executemany("INSERT INTO entries VALUES(?,?,?,?,?,?,?,?)", inserts)
-    db.executemany("UPDATE entries SET fl=?, size=?, ct=?, mt=? WHERE sid=? AND id=?", updates)
+    db.executemany("INSERT INTO entries VALUES(?,?,?,?,?,?,?,?,?,?,?)", inserts)
+    db.executemany("UPDATE entries SET fl=?, size=?, ct=?, mt=?, real_size=? WHERE sid=? AND id=?", updates)
     db.executemany("INSERT OR REPLACE INTO pending VALUES(?,?,?)", ((sid, i, p) for i, p, _ in new_dirs))
     db.execute("DELETE FROM pending WHERE sid=? AND id=?", (sid, dir_id))
     stack.extend(new_dirs)
@@ -856,7 +993,7 @@ def scan_summary(sid: int) -> dict | None:
 
 def iter_rows(db, sid: int):
     """Lignes dans l'ordre de l'arborescence (parents puis enfants triés par nom), mémoire O(profondeur)."""
-    top = db.execute("SELECT id,name,fl,size,ct,mt FROM entries WHERE sid=? AND parent IS NULL", (sid,)).fetchone()
+    top = db.execute("SELECT id,name,fl,size,ct,mt,real_size FROM entries WHERE sid=? AND parent IS NULL", (sid,)).fetchone()
     if not top:
         return
     root = top[1]
@@ -866,19 +1003,19 @@ def iter_rows(db, sid: int):
         if idx >= len(rows):
             continue
         stack.append((rows, idx + 1, parent_path, depth))
-        id_, name, fl, size, ct, mt = rows[idx]
+        id_, name, fl, size, ct, mt, real_size = rows[idx][:7]
         if parent_path is None:
             path, parent = name, None
         else:
             path, parent = join_path(parent_path, name), parent_path
         is_dir = bool(fl & FL_DIR)
-        out = row_out((id_, name, fl, size, ct, mt), path, parent, root)
+        out = row_out((id_, name, fl, size, ct, mt, real_size), path, parent, root)
         out["name"] = name if parent else root
         out.pop("id"), out.pop("kids")
         out["depth"] = depth
         yield out
         if is_dir:
-            kids = db.execute("SELECT id,name,fl,size,ct,mt FROM entries WHERE sid=? AND parent=? "
+            kids = db.execute("SELECT id,name,fl,size,ct,mt,real_size FROM entries WHERE sid=? AND parent=? "
                               "ORDER BY name COLLATE NOCASE", (sid, id_)).fetchall()
             if kids:
                 stack.append((kids, 0, path, depth + 1))
@@ -1005,14 +1142,21 @@ def dir_state(entry_id: int, path: str, is_pending: int, has_any: int, anc: set,
 
 def row_out(r, path: str, parent_path: str | None, root: str, kids: int | None = None, extra: dict | None = None) -> dict:
     id_, name, fl, size, ct, mt = r[:6]
+    real_size = r[6] if len(r) > 6 else None
     is_dir = bool(fl & FL_DIR)
     ext = "" if is_dir else os.path.splitext(name)[1].lower().lstrip(".")
     cut = len(root) + (0 if root.endswith(os.sep) else 1)
     relative = "." if parent_path is None else path[cut:]
-    return {"id": id_, "path": path, "relative": relative, "name": name, "parent": parent_path, "size": size,
+    result = {"id": id_, "path": path, "relative": relative, "name": name, "parent": parent_path, "size": size,
             "type": ext or ("Dossier" if is_dir else "Sans extension"), "kind": "Dossier" if is_dir else "Fichier",
             "owner": "Système" if fl & FL_SYS else "Utilisateur", "created": fmt_ts(ct), "modified": fmt_ts(mt),
             "depth": 0 if parent_path is None else relative.count(os.sep) + 1, "kids": kids or 0, **(extra or {})}
+    
+    # Ajouter real_size pour les fichiers si disponible
+    if real_size is not None and not is_dir:
+        result["real_size"] = real_size
+    
+    return result
 
 
 def order_by(keys, default: str, path_expr: str, alias: str = "", extra: dict | None = None) -> str:
