@@ -418,7 +418,7 @@ tbody tr.kbd{outline:2px solid var(--v1)}
 @media(max-width:1100px){.instant-filter-wrap{display:none}}
 .toolbar .color-label{font-size:10px}
 /* filtres : formulaire compact */
-.filters{padding:8px 10px}
+.filters{padding:16px;position:sticky;top:14px;border-radius:14px;background:linear-gradient(160deg,#fff 70%,#f5f0ff);box-shadow:0 4px 12px rgba(48,32,87,0.08);max-height:calc(100vh - 100px);overflow-y:auto}
 .filters .card-title{margin:0 0 6px;padding-bottom:4px}
 .filters .field{margin:0 0 5px}
 .filters .field label{margin:0 0 2px;font-size:9px}
@@ -605,6 +605,9 @@ html:root body .toolbar{scrollbar-width:auto}
 /* barre de scan sur petit écran : 5 colonnes à texte insécable débordaient de la page dès ~500 px */
 @media (max-width:760px){.scan-card{grid-template-columns:repeat(2,minmax(0,1fr))}.scan-card .path-input{grid-column:1/-1}.scan-card .primary,.scan-card .secondary{min-width:0;white-space:normal}}
 .lang-selector{display:inline-flex;align-items:center;gap:5px;padding:8px 14px;border:1px solid #d5d0e7;border-radius:10px;background:#fff;cursor:pointer;font-size:12px;font-weight:600;transition:all 0.2s ease;box-shadow:0 2px 4px rgba(0,0,0,0.05)}.lang-selector:hover{border-color:#a4373a;box-shadow:0 4px 8px rgba(164,55,58,0.15)}
+.top .local{margin-left:auto;margin-right:12px}
+.top>*:last-child{margin-left:0}
+.header-actions{display:flex;align-items:center;gap:12px;margin-left:auto}
 </style>
 <script src="i18n.js"></script>
 <script src="instant-filters.js"></script>
