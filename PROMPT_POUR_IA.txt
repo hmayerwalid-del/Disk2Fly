@@ -1,0 +1,120 @@
+═══════════════════════════════════════════════════════════
+   PROMPT À DONNER À L'IA POUR LE REDESIGN
+═══════════════════════════════════════════════════════════
+
+Copier-coller ce prompt à l'IA avec le fichier ZIP :
+
+---
+
+🎨 REDESIGN D'INTERFACE - DISK2FLY
+
+Je te fournis un package contenant une interface web d'un analyseur de disque.
+
+📦 CONTENU DU PACKAGE :
+- index.html : Interface complète (HTML + CSS intégré)
+- README.md : Documentation et structure
+- DESIGN_GUIDE.md : Spécifications et suggestions
+
+🎯 MISSION :
+Redesigne cette interface pour la rendre plus moderne, élégante et professionnelle.
+
+📋 OBJECTIFS :
+1. Moderniser la palette de couleurs
+2. Améliorer la typographie
+3. Optimiser les espacements
+4. Créer des animations fluides
+5. Renforcer la hiérarchie visuelle
+6. Maintenir le responsive design
+
+🔒 CONTRAINTES :
+- Conserver la structure HTML existante
+- Maintenir les 4 sections principales
+- Garder le responsive (3 breakpoints)
+- Préserver la lisibilité
+
+✨ POINTS À AMÉLIORER :
+- Palette actuelle (violet/rouge) → Proposer une alternative moderne
+- Effets visuels (ombres, dégradés)
+- Transitions et animations
+- Iconographie (si possible)
+- Espacement et padding
+
+💡 SUGGESTIONS :
+Tu peux t'inspirer de :
+- Material Design 3
+- Fluent Design
+- Glassmorphism
+- Mode sombre (optionnel)
+
+📐 STRUCTURE ACTUELLE :
+1. Hero Unifié (bannière principale)
+2. Scan Card (zone de configuration)
+3. Stats Cards (4 cartes de statistiques)
+4. Layout Principal (sidebar + 2 panneaux)
+
+🎨 LIVRABLES ATTENDUS :
+- Le fichier index.html modifié avec le nouveau CSS
+- Explications des choix de design
+- Liste des améliorations apportées
+
+📝 INFORMATIONS COMPLÉMENTAIRES :
+- L'interface affiche un analyseur de disque
+- Les utilisateurs sont des professionnels IT
+- Besoin d'une interface claire et professionnelle
+- Les données sont affichées en temps réel
+
+🚀 C'EST PARTI !
+Ouvre le fichier index.html, analyse la structure, 
+lis les guidelines, et propose-moi ton redesign !
+
+---
+
+═══════════════════════════════════════════════════════════
+   VARIANTES DE PROMPT (selon l'IA)
+═══════════════════════════════════════════════════════════
+
+▸ VERSION COURTE :
+---
+Redesigne cette interface web (index.html).
+Améliore les couleurs, la typo et les animations.
+Garde la même structure HTML.
+Rends-la moderne et professionnelle.
+---
+
+▸ VERSION SPÉCIFIQUE (Mode Sombre) :
+---
+Redesigne cette interface en mode sombre.
+Utilise une palette sombre élégante.
+Ajoute des effets glassmorphism.
+Préserve la lisibilité.
+---
+
+▸ VERSION SPÉCIFIQUE (Minimaliste) :
+---
+Redesigne cette interface en style minimaliste.
+Palette monochrome bleue.
+Espacement généreux.
+Typographie épurée.
+---
+
+▸ VERSION SPÉCIFIQUE (Colorée/Vibrant) :
+---
+Redesigne cette interface avec des couleurs vibrantes.
+Dégradés modernes.
+Animations dynamiques.
+Style énergique et moderne.
+---
+
+═══════════════════════════════════════════════════════════
+   APRÈS LE REDESIGN
+═══════════════════════════════════════════════════════════
+
+Une fois que l'IA a proposé son redesign :
+
+1. ✅ Copier le nouveau code HTML/CSS
+2. ✅ Tester dans un navigateur
+3. ✅ Vérifier le responsive
+4. ✅ Ajuster si nécessaire
+5. ✅ Intégrer dans le projet Disk2Fly
+
+═══════════════════════════════════════════════════════════

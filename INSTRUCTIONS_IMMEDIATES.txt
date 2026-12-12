@@ -1,0 +1,80 @@
+═══════════════════════════════════════════════════════════
+   INSTRUCTIONS POUR VOIR LES CHANGEMENTS
+═══════════════════════════════════════════════════════════
+
+Les modifications CSS sont BIEN PRÉSENTES dans le fichier !
+Le problème = CACHE DU NAVIGATEUR
+
+╔═══════════════════════════════════════════════════════════╗
+║  ÉTAPE 1 : ARRÊTER LE SERVEUR                             ║
+╚═══════════════════════════════════════════════════════════╝
+
+Dans le terminal où tourne le serveur Python :
+   → Appuyez sur Ctrl + C
+
+
+╔═══════════════════════════════════════════════════════════╗
+║  ÉTAPE 2 : RELANCER LE SERVEUR                            ║
+╚═══════════════════════════════════════════════════════════╝
+
+cd c:\Users\PCS\Documents\ChatGPT\disque\DiskiFree\Disk2Fly
+python app.py
+
+
+╔═══════════════════════════════════════════════════════════╗
+║  ÉTAPE 3 : VIDER LE CACHE DU NAVIGATEUR                   ║
+╚═══════════════════════════════════════════════════════════╝
+
+CHROME / EDGE :
+   1. Ouvrez http://localhost:5000
+   2. Appuyez sur F12 (ouvre les outils développeur)
+   3. CLIC DROIT sur le bouton rafraîchir ⟳
+   4. Sélectionnez "Vider le cache et actualisation forcée"
+
+FIREFOX :
+   1. Ouvrez http://localhost:5000
+   2. Ctrl + Shift + Delete
+   3. Cochez "Cache"
+   4. Cliquez "Effacer maintenant"
+   5. F5 pour recharger
+
+
+╔═══════════════════════════════════════════════════════════╗
+║  ÉTAPE 4 : VÉRIFIER                                        ║
+╚═══════════════════════════════════════════════════════════╝
+
+Faites CTRL + U (affiche le code source)
+Cherchez en haut :
+   <!-- Version: LAYOUT_FIX_v3 - Cache Buster -->
+
+Si vous voyez ce commentaire = fichier à jour ! ✓
+
+
+╔═══════════════════════════════════════════════════════════╗
+║  RÉSULTAT ATTENDU                                          ║
+╚═══════════════════════════════════════════════════════════╝
+
+Vous devriez voir :
+
+✓ Les 4 cartes statistiques sur UNE ligne
+  [FICHIERS] [DOSSIERS] [ESPACE TOTAL] [DANS LA VUE]
+
+✓ Les cartes sont plus compactes (moins hautes)
+
+✓ Le panneau de filtres (rouge) est EN DESSOUS des tabs
+  PAS à côté des statistiques
+
+
+═══════════════════════════════════════════════════════════
+Si après ces étapes vous ne voyez TOUJOURS PAS les changes:
+
+   MODE INCOGNITO (garantie à 100%) :
+   
+   1. Fermez COMPLÈTEMENT le navigateur
+   2. Ouvrez une fenêtre privée :
+      Chrome/Edge : Ctrl + Shift + N
+      Firefox    : Ctrl + Shift + P
+   3. Allez sur http://localhost:5000
+   
+   Les changements SERONT là !
+═══════════════════════════════════════════════════════════
