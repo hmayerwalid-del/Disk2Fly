@@ -2,7 +2,7 @@
 
 <div align="center">
 
-![Disk2Fly Banner](i1.png)
+![Disk2Fly Banner](media/i1.png)
 
 **Analyseur de disque local puissant et moderne**  
 Explorez, nettoyez et optimisez votre espace disque avec une interface élégante
@@ -36,7 +36,7 @@ Explorez, nettoyez et optimisez votre espace disque avec une interface élégant
 
 ## 📸 Aperçu
 
-![Disk2Fly Interface](i2.png)
+![Disk2Fly Interface](media/i2.png)
 
 ### Interface principale
 
@@ -47,6 +47,32 @@ L'interface de Disk2Fly se distingue par son design moderne avec :
 - 📊 **Cartes statistiques colorées** avec indicateurs visuels
 - 🗂️ **Onglets fluides** avec animations et transitions
 - 📈 **Badges temps réel** pour suivre la progression
+
+### Vues supplémentaires
+
+<details>
+<summary>📂 Explorateur de fichiers</summary>
+
+![Explorateur](media/preview-explorer.svg)
+
+Navigation hiérarchique avec arborescence interactive et tri avancé.
+</details>
+
+<details>
+<summary>📊 Dashboard statistiques</summary>
+
+![Dashboard](media/preview-dashboard.svg)
+
+Visualisations détaillées par extension, période et taille.
+</details>
+
+<details>
+<summary>🗺️ Treemap interactif</summary>
+
+![Treemap](media/preview-treemap.svg)
+
+Vue graphique de l'occupation disque avec colorisation par évolution.
+</details>
 
 ---
 
