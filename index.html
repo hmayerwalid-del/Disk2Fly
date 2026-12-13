@@ -108,7 +108,7 @@ body::before{content:"D2F";position:fixed;inset:0;display:grid;place-items:cente
 /* ===== Carte scan ===== */
 .card.col{flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:8px}
 .line{display:flex;align-items:center;align-content:flex-start;gap:8px;flex-wrap:wrap}
-.line .path{flex:1 1 260px}
+.line .path{flex:0 1 260px;min-width:140px}
 .btn-ghost{background:transparent;box-shadow:inset 0 0 0 1px var(--p3);color:var(--v3)}
 .btn-sm{--h:26px;height:26px;padding:0 10px;font-size:11px;box-shadow:inset 0 0 0 1px var(--p3),0 1px 0 #a79ded,0 2px 4px #2b218f22}
 .btn-sm.btn-primary{box-shadow:inset 0 1px 0 #ffffff40,0 1px 0 var(--vd3),0 2px 4px #140e4555}
@@ -399,7 +399,7 @@ details.sec summary:focus-visible{outline:2px solid var(--gold-d);border-radius:
 .navbar .btn:disabled{opacity:.4}
 /* récents */
 .recents{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.recents[hidden]{display:none}
-.line .recents{flex:1 1 auto;min-width:200px}
+.line .recents{flex:0 1 auto;min-width:200px}
 .rc{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 10px;border:0;border-radius:99px;background:var(--p0);color:var(--vd2);cursor:pointer;
   font:600 11px "DejaVu Sans Mono",ui-monospace,monospace;box-shadow:inset 0 0 0 1px var(--p2)}
 .rc:hover{background:#fff;box-shadow:inset 0 0 0 1px var(--p3)}.rc svg{width:12px;height:12px;color:var(--gold-d)}.rc.x{padding:0 7px;color:var(--bad)}
