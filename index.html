@@ -2083,13 +2083,13 @@ function renderChips() {
   fc.textContent = String(list.length);
   box.querySelectorAll('.chip').forEach((c) => c.remove());
   tbox.hidden = !list.length;
-  tbox.innerHTML = '<span class="lab">Filtres</span>';
+  tbox.innerHTML = `<span class="lab" data-i18n="filters">${t('filters')}</span>`;
   list.forEach(([label, fn]) => {
     const mk = () => {
       const c = document.createElement('button');
       c.type = 'button';
       c.className = 'chip';
-      c.title = 'Retirer ce filtre';
+      c.title = t('remove_filter') || 'Retirer ce filtre';
       c.innerHTML = `<span>${esc(label)}</span><svg aria-hidden="true"><use href="#i-x"/></svg>`;
       c.onclick = fn;
       return c;
@@ -2101,7 +2101,7 @@ function renderChips() {
     const x = document.createElement('button');
     x.type = 'button';
     x.className = 'chip clr';
-    x.textContent = 'Tout effacer';
+    x.textContent = t('clear_all_filters') || 'Tout effacer';
     x.onclick = () => byId('resetF').click();
     tbox.appendChild(x);
   }
@@ -3741,7 +3741,7 @@ async function renderHeatmapView() {
         <button type="button" class="btn btn-sm" id="hmReset">Réinitialiser</button>
         <span class="smart-rec-badge ml">Récupérable (&gt; 1 an) : ${esc(sizeFmt(recoverable))}</span>
       </div>
-      <div class="clean-cards" style="grid-template-columns:repeat(5,minmax(0,1fr))">${cats.map((c) => `
+      <div class="clean-cards heatmap-grid">${cats.map((c) => `
         <div class="clean-card" style="border-left-color:${c.color}"><b>${esc(c.label)}</b><small>${nf(c.count)} fichier(s)</small><strong>${esc(sizeFmt(c.size))}</strong><span>${((c.size / totBytes) * 100).toFixed(1).replace('.', ',')} %</span></div>`).join('')}
       </div>
       <div class="tm-card">
@@ -3881,5 +3881,6 @@ initialize();
 })();
 </script>
 <script src="media/saved-scans-list.js"></script>
+<script src="media/i18n-complete.js"></script>
 </body>
 </html>
