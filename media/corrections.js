@@ -279,9 +279,16 @@ function findNextSibling(node) {
 
 // Initialiser l'arborescence
 function initTreeView() {
-  console.log('⚠️ Arborescence désactivée temporairement (bug infini loop)');
-  // L'arborescence sera réimplémentée correctement
-  return;
+  // L'event listener sur #treeBody existe déjà dans index.html (ligne ~1023)
+  // Il appelle navigate() automatiquement au clic sur .node
+  // Pas besoin de le redéfinir ici
+  
+  const treeBody = $('#treeBody');
+  if (treeBody) {
+    console.log('✓ Arborescence disponible - navigation gérée par index.html');
+  } else {
+    console.warn('❌ TreeBody non trouvé');
+  }
 }
 
 // ============================================
@@ -296,7 +303,7 @@ function initOpenFolderButton() {
   
   if (!btnOpen) return;
   
-  btnOpen.addEventListener('click', async function() {
+  btnOpen.addEventListener('click', function() {
     const selected = getSelectedRows();
     
     if (selected.length === 0) {
@@ -305,32 +312,28 @@ function initOpenFolderButton() {
     }
     
     const item = selected[0];
-    const path = item.dataset.path || '';
+    const pathStr = item.dataset.path || '';
     
-    if (!path) {
+    if (!pathStr) {
       toast('❌ Chemin non disponible');
       return;
     }
     
-    toast('📂 Ouverture du dossier...');
+    // Parser le chemin et naviguer
+    const pathParts = pathStr.split(/[\\/]+/).map(s => s.trim()).filter(Boolean);
     
-    try {
-      const res = await fetch('/api/open-folder', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ path: path })
-      });
-      
-      const data = await res.json();
-      
-      if (data.success) {
-        toast('✓ Dossier ouvert');
-      } else {
-        throw new Error(data.error || 'Erreur inconnue');
-      }
-    } catch (err) {
-      console.error('Erreur:', err);
-      toast('❌ Impossible d\'ouvrir le dossier');
+    // S'assurer que le premier élément est un lecteur
+    if (!pathParts.length || !/^[A-Za-z]:$/.test(pathParts[0])) {
+      pathParts.unshift('C:');
+    }
+    pathParts[0] = pathParts[0].toUpperCase();
+    
+    // Utiliser la fonction navigate globale si disponible
+    if (typeof navigate === 'function') {
+      navigate(pathParts);
+      toast('📂 Dossier ouvert');
+    } else {
+      toast('❌ Fonction de navigation non disponible');
     }
   });
 }
