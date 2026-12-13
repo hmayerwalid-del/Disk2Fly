@@ -21,13 +21,25 @@
   const esc = (s) =>
     String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+  // Translation helper - reads from window.translations
+  function t(key) {
+    const lang = document.documentElement.lang || 'fr';
+    return window.translations?.[lang]?.[key] || key;
+  }
+
+  // Get current locale
+  function getLocale() {
+    const lang = document.documentElement.lang || 'fr';
+    return lang === 'ar' ? 'ar-SA' : lang === 'en' ? 'en-US' : 'fr-FR';
+  }
+
   function formatSize(bytes) {
     const n = Number(bytes) || 0;
     if (n === 0) return '0 o';
     const k = 1024;
     const sizes = ['o', 'Ko', 'Mo', 'Go', 'To'];
     const i = Math.min(sizes.length - 1, Math.floor(Math.log(Math.abs(n)) / Math.log(k)));
-    return (n / Math.pow(k, i)).toLocaleString('fr-FR', { maximumFractionDigits: 2 }) + ' ' + sizes[i];
+    return (n / Math.pow(k, i)).toLocaleString(getLocale(), { maximumFractionDigits: 2 }) + ' ' + sizes[i];
   }
 
   function formatDate(dateStr) {
@@ -35,15 +47,16 @@
     const date = new Date(dateStr);
     if (Number.isNaN(date.getTime())) return String(dateStr);
     const now = new Date();
+    const locale = getLocale();
     const diffDays = Math.floor((now - date) / (1000 * 60 * 60 * 24));
-    if (diffDays === 0) return "Aujourd'hui · " + date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-    if (diffDays === 1) return 'Hier · ' + date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-    if (diffDays > 1 && diffDays < 7) return `Il y a ${diffDays} j`;
-    return date.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    if (diffDays === 0) return t('today') + ' · ' + date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+    if (diffDays === 1) return t('yesterday') + ' · ' + date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+    if (diffDays > 1 && diffDays < 7) return t('days_ago').replace('{days}', diffDays);
+    return date.toLocaleDateString(locale, { day: '2-digit', month: '2-digit', year: 'numeric' });
   }
 
   function nf(n) {
-    return (Number(n) || 0).toLocaleString('fr-FR');
+    return (Number(n) || 0).toLocaleString(getLocale());
   }
 
   function showMsg(message) {
@@ -66,20 +79,21 @@
     }, 2800);
   }
 
-  function confirmDialog({ title, message, confirmLabel = 'Supprimer', danger = true }) {
+  function confirmDialog({ title, message, confirmLabel = null, danger = true }) {
     return new Promise((resolve) => {
       const prev = document.activeElement;
       const modal = document.createElement('div');
       modal.className = 'modal show';
       modal.setAttribute('role', 'dialog');
       modal.setAttribute('aria-modal', 'true');
+      const finalConfirmLabel = confirmLabel || (danger ? t('delete') : t('confirm'));
       modal.innerHTML = `
         <div class="dialog" style="max-width:460px">
           <h3>${esc(title)}</h3>
           <p style="margin:8px 0 16px;white-space:pre-line">${esc(message)}</p>
           <div class="dialog-actions">
-            <button type="button" class="btn" data-act="cancel">Annuler</button>
-            <button type="button" class="btn ${danger ? 'btn-danger' : 'btn-primary'}" data-act="ok">${esc(confirmLabel)}</button>
+            <button type="button" class="btn" data-act="cancel">${t('cancel')}</button>
+            <button type="button" class="btn ${danger ? 'btn-danger' : 'btn-primary'}" data-act="ok">${esc(finalConfirmLabel)}</button>
           </div>
         </div>`;
       const done = (val) => {
@@ -111,28 +125,31 @@
     menuContainer.innerHTML = `
       <div class="saved-scans-list">
         <div class="saved-scans-header">
-          <span class="saved-scans-count">0 analyse</span>
+          <input type="search" class="field" id="scanSearch" placeholder="${esc(t('search_scans'))}" style="flex:1;min-width:140px;height:26px;font-size:11px;padding:0 10px">
           <div class="saved-scans-hacts">
-            <button type="button" class="btn btn-icon btn-sm saved-scans-refresh" title="Rafraîchir la liste" aria-label="Rafraîchir la liste">
+            <button type="button" class="btn btn-icon btn-sm saved-scans-refresh" title="${esc(t('refresh_list'))}" aria-label="${esc(t('refresh_list'))}">
               <svg aria-hidden="true"><use href="#i-refresh"/></svg>
             </button>
-            <button type="button" class="btn btn-icon btn-sm saved-scans-toggle-detail" title="Basculer niveau de détail" aria-label="Basculer niveau de détail" aria-pressed="false">
+            <button type="button" class="btn btn-icon btn-sm saved-scans-toggle-detail" title="${esc(t('toggle_detail'))}" aria-label="${esc(t('toggle_detail'))}" aria-pressed="false">
               <svg aria-hidden="true"><use href="#i-info"/></svg>
             </button>
           </div>
         </div>
+        <div class="saved-scans-count-line" style="padding:6px 12px;border-bottom:1px solid var(--p1);background:var(--p0);font:800 10.5px var(--font);color:var(--v3);text-transform:uppercase;letter-spacing:.6px">
+          <span class="saved-scans-count">0 ${t('scan_count').replace('{count}', '')}</span>
+        </div>
         <div class="saved-scans-items">
           <div class="saved-scans-empty">
             <svg aria-hidden="true"><use href="#i-inbox"/></svg>
-            <p>Aucune analyse enregistrée</p>
+            <p>${esc(t('no_scans'))}</p>
           </div>
         </div>
         <div class="saved-scans-footer">
-          <button type="button" class="btn btn-sm saved-scans-clean" title="Supprimer les analyses terminées non épinglées">
-            <svg aria-hidden="true"><use href="#i-broom"/></svg>Nettoyer terminés (non épinglés)
+          <button type="button" class="btn btn-sm saved-scans-clean" title="${esc(t('clean_completed_unpinned'))}">
+            <svg aria-hidden="true"><use href="#i-broom"/></svg>${esc(t('clean_completed_unpinned'))}
           </button>
-          <button type="button" class="btn btn-sm saved-scans-cleanup-old" title="Supprimer les analyses de plus de 7 jours (non épinglées)">
-            <svg aria-hidden="true"><use href="#i-clock"/></svg>Nettoyer anciennes (>7j)
+          <button type="button" class="btn btn-sm saved-scans-cleanup-old" title="${esc(t('clean_old_7days'))}">
+            <svg aria-hidden="true"><use href="#i-clock"/></svg>${esc(t('clean_old_7days'))}
           </button>
         </div>
       </div>
@@ -150,9 +167,10 @@
     style.textContent = `
       .menu#m-saved{width:min(460px,94vw);padding:0;overflow:hidden}
       .saved-scans-list{display:flex;flex-direction:column;width:100%}
-      .saved-scans-header{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border-bottom:1px solid var(--p1);background:var(--p0)}
+      .saved-scans-header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border-bottom:1px solid var(--p1);background:var(--p0)}
+      .saved-scans-count-line{display:block}
       .saved-scans-count{font:800 10.5px var(--font);color:var(--v3);text-transform:uppercase;letter-spacing:.6px}
-      .saved-scans-hacts{display:flex;gap:6px;align-items:center}
+      .saved-scans-hacts{display:flex;gap:6px;align-items:center;flex:none}
       .saved-scans-toggle-detail[aria-pressed="true"]{background:var(--p1);box-shadow:inset 0 0 0 1px var(--v1)}
       .saved-scans-items{max-height:360px;overflow-y:auto;background:#fff}
       .saved-scans-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:28px 16px;color:var(--muted);text-align:center}
@@ -165,11 +183,13 @@
       .saved-scan-item.pinned{box-shadow:inset 3px 0 0 var(--gold-d)}
       .saved-scan-item.active.pinned{box-shadow:inset 3px 0 0 var(--v1),inset 6px 0 0 var(--gold-d)}
       .saved-scan-item.compare-selected{background:#e2dffb;outline:2px solid var(--v1);outline-offset:-2px}
+      .saved-scan-item[hidden]{display:none}
       .saved-scan-info{flex:1;min-width:0}
       .saved-scan-path{font-size:12.5px;font-weight:700;color:var(--vd2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:3px;font-family:"DejaVu Sans Mono",ui-monospace,monospace}
       .saved-scan-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11px;color:var(--muted)}
       .saved-scan-meta-item{display:inline-flex;align-items:center;gap:4px}
       .saved-scan-meta-item svg{width:12px;height:12px}
+      .saved-scan-compact-info{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:3px;font-size:10.5px;color:var(--muted)}
       .saved-scan-details{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:5px;font-size:10.5px}
       .saved-scan-detail{padding:2px 7px;background:var(--p0);border:1px solid var(--p1);border-radius:99px;color:var(--vd2);font-weight:600}
       .saved-scan-notes-indicator{display:inline-flex;align-items:center;font-size:14px;margin-left:4px}
@@ -191,8 +211,8 @@
       .saved-scan-export:hover{background:#dcf5e8;color:var(--ok)}
       .saved-scan-share:hover{background:var(--p1);color:var(--v1)}
       .saved-scan-delete:hover{background:#fdeaea;color:var(--bad)}
-      .saved-scans-footer{padding:8px 12px;border-top:1px solid var(--p1);background:var(--p0)}
-      .saved-scans-clean{width:100%}
+      .saved-scans-footer{padding:8px 12px;border-top:1px solid var(--p1);background:var(--p0);display:flex;flex-direction:column;gap:6px}
+      .saved-scans-footer .btn{width:100%}
     `;
     document.head.appendChild(style);
   }
@@ -203,6 +223,7 @@
     const refreshBtn = $('.saved-scans-refresh', menu);
     const cleanBtn = $('.saved-scans-clean', menu);
     const cleanupOldBtn = $('.saved-scans-cleanup-old', menu);
+    const searchInput = $('#scanSearch', menu);
 
     // Empêcher la fermeture du menu sur interaction interne (sauf sélection d'un scan)
     menu.addEventListener('click', (e) => {
@@ -228,6 +249,10 @@
     if (cleanupOldBtn) {
       cleanupOldBtn.addEventListener('click', () => cleanupOldScans());
     }
+
+    if (searchInput) {
+      searchInput.addEventListener('input', () => renderScans());
+    }
   }
 
   async function loadScans() {
@@ -252,9 +277,31 @@
     const cleanBtn = $('.saved-scans-clean');
     if (!container || !count) return;
 
+    // Filter scans by search query
+    const searchQuery = ($('#scanSearch')?.value || '').trim().toLowerCase();
+    let displayScans = scans;
+    if (searchQuery) {
+      displayScans = scans.filter((s) => 
+        (s.root || '').toLowerCase().includes(searchQuery) ||
+        (s.notes || '').toLowerCase().includes(searchQuery) ||
+        formatDate(s.created || s.updated).toLowerCase().includes(searchQuery)
+      );
+    }
+
     const totalScans = scans.length;
+    const displayCount = displayScans.length;
     const pinnedCount = scans.filter((s) => s.pinned).length;
-    count.textContent = `${totalScans} analyse${totalScans > 1 ? 's' : ''}${pinnedCount ? ` · ${pinnedCount} épinglée${pinnedCount > 1 ? 's' : ''}` : ''}`;
+    
+    const countText = totalScans === 1 
+      ? t('scan_count').replace('{count}', totalScans)
+      : t('scans_count').replace('{count}', totalScans);
+    const pinnedText = pinnedCount 
+      ? (pinnedCount === 1 
+        ? ` · ${t('pinned_count').replace('{count}', pinnedCount)}` 
+        : ` · ${t('pinneds_count').replace('{count}', pinnedCount)}`)
+      : '';
+    
+    count.textContent = countText + pinnedText;
 
     if (cleanBtn) {
       const cleanable = scans.filter((s) => s.status === 'done' && !s.pinned).length;
@@ -265,15 +312,26 @@
       container.innerHTML = `
         <div class="saved-scans-empty">
           <svg aria-hidden="true"><use href="#i-inbox"/></svg>
-          <p>Aucune analyse enregistrée</p>
+          <p>${esc(t('no_scans'))}</p>
         </div>`;
       return;
     }
 
-    container.innerHTML = scans.map((scan) => renderScanItem(scan)).join('');
+    if (searchQuery && displayCount === 0) {
+      container.innerHTML = `
+        <div class="saved-scans-empty">
+          <svg aria-hidden="true"><use href="#i-inbox"/></svg>
+          <p>${esc(t('no_results'))}</p>
+        </div>`;
+      return;
+    }
 
-    $$('.saved-scan-item', container).forEach((item, index) => {
-      const scan = scans[index];
+    container.innerHTML = displayScans.map((scan) => renderScanItem(scan)).join('');
+
+    $$('.saved-scan-item', container).forEach((item) => {
+      const scanId = Number(item.dataset.scanId);
+      const scan = scans.find((s) => Number(s.id) === scanId);
+      if (!scan) return;
 
       item.addEventListener('click', (e) => {
         if (e.target.closest('.saved-scan-actions button')) return;
@@ -319,29 +377,38 @@
     const isPinned = Boolean(scan.pinned);
     const statusClass = scan.status || 'done';
     const statusLabel = {
-      done: 'Terminé',
-      running: 'En cours',
-      queued: 'En attente',
-      paused: 'En pause',
-      interrupted: 'Interrompu',
-      abandoned: 'Abandonné',
+      done: t('scan_status_done'),
+      running: t('scan_status_running'),
+      queued: t('scan_status_queued'),
+      paused: t('scan_status_paused'),
+      interrupted: t('scan_status_interrupted'),
+      abandoned: t('scan_status_abandoned'),
     }[scan.status] || scan.status;
 
     const basePath = scan.root || '';
     const isComp = compareMode && compareSelection.some((s) => String(s.id) === String(scan.id));
     const hasNotes = scan.notes && scan.notes.trim().length > 0;
 
+    // Compact info: always show files/bytes on one line
+    const filesText = (scan.files === 1) 
+      ? t('file_count').replace('{count}', nf(scan.files))
+      : t('files_count').replace('{count}', nf(scan.files || 0));
+    const compactInfo = `
+      <div class="saved-scan-compact-info">
+        <span>${filesText} · ${esc(formatSize(scan.bytes || 0))}</span>
+      </div>`;
+
     let detailsHTML = '';
     if (CONFIG.showDetailedInfo) {
       detailsHTML = `
         <div class="saved-scan-details">
           <span class="saved-scan-detail">${esc(formatSize(scan.bytes || 0))}</span>
-          <span class="saved-scan-detail">${esc(nf(scan.files || 0))} fichiers</span>
-          <span class="saved-scan-detail">${esc(nf(scan.folders || 0))} dossiers</span>
+          <span class="saved-scan-detail">${filesText}</span>
+          <span class="saved-scan-detail">${esc(nf(scan.folders || 0))} ${t('folders')}</span>
         </div>
         <div class="saved-scan-notes-container">
-          <textarea class="saved-scan-notes-input" placeholder="Ajouter une note..." data-scan-id="${esc(scan.id)}">${esc(scan.notes || '')}</textarea>
-          <button type="button" class="btn btn-sm saved-scan-notes-save" data-scan-id="${esc(scan.id)}">Enregistrer notes</button>
+          <textarea class="saved-scan-notes-input" placeholder="${esc(t('add_note'))}" data-scan-id="${esc(scan.id)}">${esc(scan.notes || '')}</textarea>
+          <button type="button" class="btn btn-sm saved-scan-notes-save" data-scan-id="${esc(scan.id)}">${esc(t('save_notes'))}</button>
         </div>`;
     }
 
@@ -355,21 +422,31 @@
               ${esc(formatDate(scan.created || scan.updated))}
             </span>
             <span class="saved-scan-status ${esc(statusClass)}">${esc(statusLabel)}</span>
-            ${isPinned ? '<span class="saved-scan-pin-tag" title="Épinglé : protégé contre le nettoyage automatique">Épinglé</span>' : ''}
-            ${hasNotes ? '<span class="saved-scan-notes-indicator" title="Ce scan a des notes">📝</span>' : ''}
+            ${isPinned ? `<span class="saved-scan-pin-tag" title="${esc(t('pinned_note'))}">${esc(t('pinned_label'))}</span>` : ''}
+            ${hasNotes ? `<span class="saved-scan-notes-indicator" title="${esc(t('has_notes'))}">📝</span>` : ''}
           </div>
+          ${compactInfo}
           ${detailsHTML}
         </div>
         <div class="saved-scan-actions">
-          <button type="button" class="saved-scan-pin${isPinned ? ' is-pinned' : ''}" title="${isPinned ? 'Désépingler' : 'Épingler (conserver indéfiniment)'}" aria-label="${isPinned ? 'Désépingler' : 'Épingler'}">
+          <button type="button" class="saved-scan-pin${isPinned ? ' is-pinned' : ''}" title="${esc(isPinned ? t('unpin') : t('pin'))}" aria-label="${esc(isPinned ? t('unpin') : t('pin'))}">
             <svg aria-hidden="true"><use href="${isPinned ? '#i-pin-off' : '#i-pin'}"/></svg>
           </button>
-          <button type="button" class="saved-scan-compare" title="Comparer avec un autre scan" aria-label="Comparer">
+          <button type="button" class="saved-scan-compare" title="${esc(t('compare_scan'))}" aria-label="${esc(t('compare'))}">
             <svg aria-hidden="true"><use href="#i-git-compare"/></svg>
           </button>
-          <button type="button" class="saved-scan-export" title="Exporter en CSV" aria-label="Exporter">
+          <button type="button" class="saved-scan-export" title="${esc(t('export_csv_scan'))}" aria-label="${esc(t('export'))}">
             <svg aria-hidden="true"><use href="#i-download"/></svg>
           </button>
+          <button type="button" class="saved-scan-share" title="${esc(t('copy_summary'))}" aria-label="${esc(t('copy_summary'))}">
+            <svg aria-hidden="true"><use href="#i-share"/></svg>
+          </button>
+          <button type="button" class="saved-scan-delete" title="${esc(t('delete_scan_btn'))}" aria-label="${esc(t('delete'))}">
+            <svg aria-hidden="true"><use href="#i-trash"/></svg>
+          </button>
+        </div>
+      </div>`;
+  }
           <button type="button" class="saved-scan-share" title="Copier le résumé" aria-label="Partager">
             <svg aria-hidden="true"><use href="#i-share"/></svg>
           </button>

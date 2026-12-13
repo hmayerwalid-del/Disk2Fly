@@ -499,12 +499,36 @@ html.hc .tr{border-bottom-color:var(--p3)}html.hc .tr.sel{box-shadow:inset 5px 0
   .excl,.stats-grid,.clean-cards{grid-template-columns:1fr}
   .sps{margin-inline-start:0;width:100%}.sp{flex:1 1 calc(50% - 6px)}.prog{grid-template-columns:1fr}
   .vsep{display:none}
+  /* Responsive heatmap grid */
+  .heatmap-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
 }
 @media (max-width:560px){
   .hero{grid-template-columns:1fr}.hero-text{padding:8px 0 0;border:0;border-top:1px solid #ffffff30}
   .size{grid-template-columns:1fr 60px}.excl-toggle small{display:none}.sp span{display:none}.gauge{flex:1 1 100%}
+  /* Responsive heatmap grid for mobile */
+  .heatmap-grid{grid-template-columns:1fr!important}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* Responsive heatmap grid class */
+.heatmap-grid{grid-template-columns:repeat(5,minmax(0,1fr));display:grid;gap:10px}
+.clean-card{padding:10px;border-radius:10px;background:#fff;border-left:4px solid var(--v1);box-shadow:0 2px 0 #c9c3f5;display:flex;flex-direction:column;gap:4px}
+.clean-card b{font-size:11px;font-weight:800;color:var(--vd2)}
+.clean-card small{font-size:10px;color:var(--muted)}
+.clean-card strong{font-size:16px;font-weight:800;color:var(--vd3)}
+.clean-card span{font-size:10px;color:var(--v3)}
+
+/* Sidebar toggle for mobile */
+.sidebar-toggle{display:none;position:fixed;top:14px;left:14px;z-index:60;width:44px;height:44px;border-radius:12px;background:linear-gradient(#fff,var(--p1));border:1px solid var(--p2);box-shadow:0 3px 0 #c9c3f5,0 6px 8px #3b2fb826;padding:0;cursor:pointer;align-items:center;justify-content:center}
+.sidebar-toggle svg{width:20px;height:20px;color:var(--v1)}
+.sidebar-toggle .badge{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;padding:0 5px;display:grid;place-items:center;border-radius:99px;background:var(--gold);color:var(--vd3);font:800 10px var(--font);box-shadow:0 2px 4px #0003}
+@media (max-width:900px){
+  .sidebar-toggle{display:flex}
+  .sidebar.collapsed{transform:translateX(-100%);position:fixed;left:0;top:0;bottom:0;z-index:55;width:min(280px,80vw);transition:transform .3s ease}
+  .sidebar:not(.collapsed){position:fixed;left:0;top:0;bottom:0;z-index:55;width:min(280px,80vw);transform:translateX(0);transition:transform .3s ease;box-shadow:4px 0 12px #0003}
+  .sidebar-overlay{display:none;position:fixed;inset:0;background:#00000066;z-index:54}
+  .sidebar-overlay.show{display:block}
+}
 </style>
 </head>
 <body>

@@ -1,0 +1,40 @@
+PATCH FOR saved-scans-list.js - Additional i18n updates needed:
+
+1. In attachEvents(), add search handler:
+```javascript
+const searchInput = $('#scanSearch', menu);
+if (searchInput) {
+  searchInput.addEventListener('input', (e) => {
+    renderScans();
+  });
+}
+```
+
+2. In renderScans(), add search filtering:
+```javascript
+  const searchQuery = ($('#scanSearch')?.value || '').trim().toLowerCase();
+  let filteredScans = scans;
+  if (searchQuery) {
+    filteredScans = scans.filter((s) => 
+      (s.root || '').toLowerCase().includes(searchQuery) ||
+      (s.notes || '').toLowerCase().includes(searchQuery) ||
+      (s.created || '').toLowerCase().includes(searchQuery)
+    );
+  }
+```
+
+3. Update status labels mapping in renderScanItem():
+```javascript
+const statusLabel = {
+  done: t('scan_status_done'),
+  running: t('scan_status_running'),
+  queued: t('scan_status_queued'),
+  paused: t('scan_status_paused'),
+  interrupted: t('scan_status_interrupted'),
+  abandoned: t('scan_status_abandoned'),
+}[scan.status] || scan.status;
+```
+
+4. Update all hardcoded strings in renderScans() and renderScanItem() to use t() function
+
+5. Add compact view in renderScanItem() to show files/bytes directly
