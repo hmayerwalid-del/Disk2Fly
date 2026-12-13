@@ -1,0 +1,24 @@
+{
+  "verdict": "CHANGES_REQUESTED",
+  "findings": [
+    {
+      "severity": "BLOCKER",
+      "title": "Incomplete i18n coverage in dynamically generated content",
+      "location": "index.html lines 760-767, 2855, 2910-2913; i18n-complete.js",
+      "description": "Multiple UI elements contain hardcoded French text not wrapped in t() or data-i18n: toolbar buttons 'Affichage'/'Colonnes', menu headers, column management buttons, aria-labels, saved filters dropdown. Dynamically generated content in colMenu() (line 2910) uses hardcoded strings like 'Réinitialiser les colonnes', 'Déplacer ... vers l'avant'.",
+      "consequence": "When switching to English or Arabic, these elements remain in French. Affects: toolbar buttons, all menu headers, column management UI, saved filters dropdown, screen reader labels.",
+      "correction": "1. Update colMenu() function (line 2910) to use t() for all strings. 2. Add missing translation keys: move_column_left, move_column_right, reset_columns, column_resize_hint, saved_filters_dropdown. 3. Replace static menu headers with data-i18n + t() pattern. 4. Update saved filters dropdown (line 2855) to use t('saved_filters_dropdown'). 5. Wrap toolbar button text in <span data-i18n> elements.",
+      "evidence": "index.html line 2910: m.innerHTML = '<div class=\"mh\">Colonnes</div>' (hardcoded). Line 2913: '>Réinitialiser les colonnes</button>' (hardcoded). Line 760-761: toolbar buttons contain text nodes 'Affichage' and 'Colonnes' without data-i18n wrapping. Only 26 static data-i18n attributes found via regex count."
+    },
+    {
+      "severity": "BLOCKER",
+      "title": "ResizeObserver calls non-existent functions",
+      "location": "media/i18n-complete.js lines 387, 397",
+      "description": "ResizeObserver callbacks attempt to call window.renderTreemap() and window.renderHeatmap(), but these functions DO NOT EXIST. Actual function names are renderTreemapView() (index.html line 3563) and renderHeatmapView() (index.html line 3720). The typeof check prevents errors but silently fails to trigger resize.",
+      "consequence": "Treemap and heatmap do NOT recalculate when browser window is resized. Containers stay at original size, causing overflow or whitespace. The responsive requirement 'treemap/heatmap recalculés au resize' is not functional.",
+      "correction": "Change line 387: window.renderTreemap() → window.renderTreemapView() (or window.tmLoad()). Change line 397: window.renderHeatmap() → window.renderHeatmapView(). Test that both views actually redraw on window resize.",
+      "evidence": "i18n-complete.js line 387: 'typeof window.renderTreemap === \"function\"' - function does not exist. Search for 'function renderTreemap' in index.html returns ZERO matches. Search for 'function renderTreemapView' returns line 3563. Similar for heatmap."
+    }
+  ],
+  "reviewDoc": "c:\\Users\\PCS\\Documents\\ChatGPT\\disque\\DiskiFree\\Disk2Fly\\.agents\\priority2-review.md"
+}

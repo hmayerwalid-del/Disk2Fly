@@ -330,7 +330,14 @@
     "analyze_btn": "Analyser",
     "sidebar_toggle_filters": "Filtres",
     "remove_filter": "Retirer ce filtre",
-    "clear_all_filters": "Tout effacer"
+    "clear_all_filters": "Tout effacer",
+    "move_column_left": "Déplacer la colonne vers l'avant",
+    "move_column_right": "Déplacer la colonne vers l'arrière",
+    "reset_columns": "Réinitialiser les colonnes",
+    "column_resize_hint": "Glissez le bord d'un en-tête pour redimensionner ; double-clic pour rétablir.",
+    "saved_filters_dropdown": "Filtres enregistrés",
+    "columns_menu_header": "Colonnes",
+    "show_menu_header": "Affichage"
   },
   "en": {
     "app_title": "Disk2Fly — Disk Analyzer",
@@ -663,7 +670,14 @@
     "analyze_btn": "Analyze",
     "sidebar_toggle_filters": "Filters",
     "remove_filter": "Remove this filter",
-    "clear_all_filters": "Clear all"
+    "clear_all_filters": "Clear all",
+    "move_column_left": "Move column left",
+    "move_column_right": "Move column right",
+    "reset_columns": "Reset columns",
+    "column_resize_hint": "Drag the edge of a header to resize; double-click to reset.",
+    "saved_filters_dropdown": "Saved filters",
+    "columns_menu_header": "Columns",
+    "show_menu_header": "Display"
   },
   "ar": {
     "app_title": "Disk2Fly — محلل القرص",
@@ -996,6 +1010,13 @@
     "analyze_btn": "تحليل",
     "sidebar_toggle_filters": "الفلاتر",
     "remove_filter": "إزالة هذا الفلتر",
-    "clear_all_filters": "مسح الكل"
+    "clear_all_filters": "مسح الكل",
+    "move_column_left": "نقل العمود إلى اليسار",
+    "move_column_right": "نقل العمود إلى اليمين",
+    "reset_columns": "إعادة تعيين الأعمدة",
+    "column_resize_hint": "اسحب حافة الرأس لتغيير الحجم ؛ انقر نقرًا مزدوجًا لإعادة التعيين.",
+    "saved_filters_dropdown": "الفلاتر المحفوظة",
+    "columns_menu_header": "الأعمدة",
+    "show_menu_header": "العرض"
   }
 }

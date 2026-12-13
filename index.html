@@ -757,14 +757,14 @@ html.hc .tr{border-bottom-color:var(--p3)}html.hc .tr.sel{box-shadow:inset 5px 0
           <label class="chk" style="align-items:center"><input type="checkbox" id="selAll">Tout sélectionner</label>
           <span class="count-b" id="selCount">0 sélectionné</span>
           <input class="field" style="width:160px" id="fPage" placeholder="Filtrer la page…" aria-label="Filtrer la page">
-          <button type="button" class="btn btn-sm" data-pop="m-view" aria-haspopup="true" aria-expanded="false"><svg><use href="#i-sliders"/></svg>Affichage<svg class="chev"><use href="#i-down"/></svg></button>
-          <button type="button" class="btn btn-sm" data-pop="m-cols" aria-haspopup="true" aria-expanded="false"><svg><use href="#i-sliders"/></svg>Colonnes<svg class="chev"><use href="#i-down"/></svg></button>
+          <button type="button" class="btn btn-sm" data-pop="m-view" aria-haspopup="true" aria-expanded="false"><svg><use href="#i-sliders"/></svg><span data-i18n="show_menu_header">Affichage</span><svg class="chev"><use href="#i-down"/></svg></button>
+          <button type="button" class="btn btn-sm" data-pop="m-cols" aria-haspopup="true" aria-expanded="false"><svg><use href="#i-sliders"/></svg><span data-i18n="columns_menu_header">Colonnes</span><svg class="chev"><use href="#i-down"/></svg></button>
           <label class="path ml" style="flex:0 1 180px;min-width:110px"><svg><use href="#i-search"/></svg><input class="field" style="font-family:inherit" id="fName" placeholder="Rechercher…" aria-label="Rechercher"></label>
           <select class="field" style="width:auto" id="tTy" aria-label="Filtre de type"><option value="">Tous les types</option><option value="Fichier">Fichiers</option><option value="Dossier">Dossiers</option></select>
         </div>
 
         <div class="menu" id="m-view" hidden>
-          <div class="mh">Affichage</div>
+          <div class="mh" data-i18n="show_menu_header">Affichage</div>
           <label class="tl">Couleurs <select class="field" id="colorMode"><option value="type">Par type</option><option value="size">Par taille</option><option value="path">Par chemin</option><option value="date">Par date</option></select></label>
           <label class="tl">Repères de taille <select class="field" id="sizeMark"><option value="both">Couleur + symbole</option><option value="color">Couleur</option><option value="symbol">Symbole</option><option value="off">Aucun</option></select></label>
           <span class="legend" aria-hidden="true"><i style="height:4px;background:#7bc67e"></i><i style="height:6px;background:#c5d95b"></i><i style="height:9px;background:#f4b53f"></i><i style="height:12px;background:#e8782b"></i><i style="height:14px;background:#c8372d"></i><em>petit → gros</em></span>
@@ -2852,7 +2852,7 @@ const SF_FIELDS = ['q', 'minSize', 'minSizeUnit', 'maxSize', 'maxSizeUnit', 'dat
 const sfLoad = () => { try { const a = JSON.parse(localStorage.getItem(SF_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } };
 function sfRender(pick) {
   const list = sfLoad(), sel = byId('savedFilters');
-  sel.innerHTML = `<option value="">— Filtres enregistrés (${list.length}) —</option>` + list.map((x, i) => `<option value="${i}">${esc(x.name)}</option>`).join('');
+  sel.innerHTML = `<option value="">— ${t('saved_filters_dropdown')} (${list.length}) —</option>` + list.map((x, i) => `<option value="${i}">${esc(x.name)}</option>`).join('');
   if (pick != null) sel.value = String(pick);
   byId('sfDelete').disabled = !sel.value;
 }
@@ -2907,10 +2907,10 @@ function applyCols() {
 }
 function colMenu(focus) {
   const m = byId('m-cols');
-  m.innerHTML = '<div class="mh">Colonnes</div>' + CC.o.map((i, k) => `<div class="crow"><label class="chk"><input type="checkbox" data-c="${i}"${CC.h.includes(i) ? '' : ' checked'}${i ? '' : ' disabled'}>${CN[i]}</label><span>
-   <button type="button" class="btn btn-icon btn-sm" data-mv="${k}:-1" aria-label="Déplacer ${CN[i]} vers l'avant"${k ? '' : ' disabled'}><svg><use href="#i-left"/></svg></button>
-   <button type="button" class="btn btn-icon btn-sm" data-mv="${k}:1" aria-label="Déplacer ${CN[i]} vers l'arrière"${k < CN.length - 1 ? '' : ' disabled'}><svg><use href="#i-right"/></svg></button></span></div>`).join('')
-   + '<button type="button" class="btn btn-sm" id="colReset">Réinitialiser les colonnes</button><p class="note-s">Glissez le bord d\'un en-tête pour redimensionner ; double-clic pour rétablir.</p>';
+  m.innerHTML = `<div class="mh">${t('columns_menu_header')}</div>` + CC.o.map((i, k) => `<div class="crow"><label class="chk"><input type="checkbox" data-c="${i}"${CC.h.includes(i) ? '' : ' checked'}${i ? '' : ' disabled'}>${CN[i]}</label><span>
+   <button type="button" class="btn btn-icon btn-sm" data-mv="${k}:-1" aria-label="${t('move_column_left').replace('{column}', CN[i])}"${k ? '' : ' disabled'}><svg><use href="#i-left"/></svg></button>
+   <button type="button" class="btn btn-icon btn-sm" data-mv="${k}:1" aria-label="${t('move_column_right').replace('{column}', CN[i])}"${k < CN.length - 1 ? '' : ' disabled'}><svg><use href="#i-right"/></svg></button></span></div>`).join('')
+   + `<button type="button" class="btn btn-sm" id="colReset">${t('reset_columns')}</button><p class="note-s">${t('column_resize_hint')}</p>`;
   if (focus) $(`[data-mv="${focus}"]`, m)?.focus();
 }
 byId('m-cols').addEventListener('click', (e) => {

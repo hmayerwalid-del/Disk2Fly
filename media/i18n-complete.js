@@ -385,8 +385,8 @@
     if (treemapContainer && window.ResizeObserver) {
       const observer = new ResizeObserver(() => {
         // Trigger treemap recalculation if visible
-        if (!treemapContainer.hidden && typeof window.renderTreemap === 'function') {
-          debounce(() => window.renderTreemap(), 300)();
+        if (!treemapContainer.hidden && typeof window.renderTreemapView === 'function') {
+          debounce(() => window.renderTreemapView(), 300)();
         }
       });
       observer.observe(treemapContainer);
@@ -397,8 +397,8 @@
     if (heatmapContainer && window.ResizeObserver) {
       const observer = new ResizeObserver(() => {
         // Trigger heatmap recalculation if visible
-        if (!heatmapContainer.hidden && typeof window.renderHeatmap === 'function') {
-          debounce(() => window.renderHeatmap(), 300)();
+        if (!heatmapContainer.hidden && typeof window.renderHeatmapView === 'function') {
+          debounce(() => window.renderHeatmapView(), 300)();
         }
       });
       observer.observe(heatmapContainer);
