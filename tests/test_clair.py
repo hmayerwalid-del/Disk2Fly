@@ -17,7 +17,7 @@ from contextlib import closing
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-os.environ["CLAIR_PERMANENT"] = "1"          # pas de corbeille dans les tests
+os.environ["DISK2FLY_PERMANENT"] = "1"          # pas de corbeille dans les tests
 import app  # noqa: E402
 
 
@@ -27,7 +27,7 @@ def free_port() -> int:
         return s.getsockname()[1]
 
 
-class ClairTest(unittest.TestCase):
+class Disk2FlyTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory()
@@ -52,7 +52,7 @@ class ClairTest(unittest.TestCase):
         if token == "auto":
             token = cls.token
         if token:
-            h["X-Clair-Token"] = token
+            h["X-Disk2Fly-Token"] = token
         if body is not None or raw_body is not None:
             h["Content-Type"] = "application/json"
         h.update(headers or {})

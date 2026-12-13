@@ -8,13 +8,13 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-os.environ["CLAIR_PERMANENT"] = "1"
+os.environ["DISK2FLY_PERMANENT"] = "1"
 import app
 
-from tests.test_clair import ClairTest
+from tests.test_clair import Disk2FlyTest
 
 
-class RefreshTrackingTest(ClairTest):
+class RefreshTrackingTest(Disk2FlyTest):
     """Tests détaillés pour vérifier que les fichiers modifiés sont mis à jour
     et les fichiers supprimés sont retirés de la base."""
 

@@ -18,7 +18,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-os.environ["CLAIR_PERMANENT"] = "1"          # pas de corbeille dans les tests
+os.environ["DISK2FLY_PERMANENT"] = "1"          # pas de corbeille dans les tests
 import app  # noqa: E402
 
 try:
@@ -137,7 +137,7 @@ class BrowserCase(unittest.TestCase):
         h = {"Host": f"127.0.0.1:{cls.port}"}
         tok = getattr(cls, "token", None) if token == "auto" else token
         if tok:
-            h["X-Clair-Token"] = tok
+            h["X-Disk2Fly-Token"] = tok
         data = None
         if body is not None:
             h["Content-Type"] = "application/json"
