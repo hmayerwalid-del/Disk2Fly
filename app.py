@@ -739,6 +739,7 @@ def commit(db, job: Job, status: str | None = None) -> None:
 def run_job(job: Job) -> None:
     sid = job.sid
     db = connect()
+    files_since_checkpoint = 0  # Compteur pour checkpoints périodiques
     try:
         row = db.execute("SELECT files,folders,bytes,errors,next_id,status FROM scans WHERE id=?", (sid,)).fetchone()
         job.files, job.folders, job.bytes, job.errors, job.next_id = row[:5]
@@ -774,6 +775,19 @@ def run_job(job: Job) -> None:
                         db.execute("BEGIN IMMEDIATE")
                         tx_start = time.monotonic()
                     apply_result(db, job, entry[0], entry[1], res, stack)
+                    
+                    # Incrémenter le compteur de fichiers scannés
+                    files_since_checkpoint += len(res.get("rows", []))
+                    
+                    # Checkpoint tous les 10000 fichiers
+                    if files_since_checkpoint >= 10000:
+                        try:
+                            save_checkpoint(db, job)
+                            files_since_checkpoint = 0
+                        except Exception as checkpoint_exc:
+                            # Logger l'erreur mais continuer le scan
+                            print(f"[Disk2Fly] Erreur checkpoint : {checkpoint_exc}")
+                
                 if db.in_transaction and time.monotonic() - tx_start > 0.5:
                     commit(db, job)                              # le verrou est libre pendant l'attente
         finally:                                                 # ne jamais attendre un disque bloqué
@@ -2704,6 +2718,13 @@ def api_export_scan(scan_id: int) -> dict:
         scan = db.execute("SELECT * FROM scans WHERE id=?", (scan_id,)).fetchone()
         if not scan:
             raise ApiError(404, "Scan introuvable")
+        
+        # Compter le nombre total d'entrées
+        total_entries = db.execute("""
+            SELECT COUNT(*) FROM entries
+            WHERE sid=? AND parent IS NOT NULL
+        """, (scan_id,)).fetchone()[0]
+        
         paths = dir_paths(db, scan_id)
         entries = db.execute("""
             SELECT name, size, fl, mt, ct, parent
@@ -2712,6 +2733,10 @@ def api_export_scan(scan_id: int) -> dict:
             ORDER BY size DESC
             LIMIT 25000
         """, (scan_id,)).fetchall()
+        
+        exported_count = len(entries)
+        truncated = exported_count < total_entries
+        
         return {
             "scan": {
                 "id": scan["id"],
@@ -2734,6 +2759,9 @@ def api_export_scan(scan_id: int) -> dict:
                 }
                 for e in entries
             ],
+            "truncated": truncated,
+            "total_entries": total_entries,
+            "exported_entries": exported_count,
         }
 
 

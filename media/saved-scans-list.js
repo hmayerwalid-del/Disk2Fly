@@ -172,6 +172,10 @@
       .saved-scan-meta-item svg{width:12px;height:12px}
       .saved-scan-details{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:5px;font-size:10.5px}
       .saved-scan-detail{padding:2px 7px;background:var(--p0);border:1px solid var(--p1);border-radius:99px;color:var(--vd2);font-weight:600}
+      .saved-scan-notes-indicator{display:inline-flex;align-items:center;font-size:14px;margin-left:4px}
+      .saved-scan-notes-container{margin-top:8px;display:flex;flex-direction:column;gap:6px}
+      .saved-scan-notes-input{width:100%;min-height:60px;padding:6px 8px;font-size:11px;font-family:inherit;border:1px solid var(--p1);border-radius:6px;resize:vertical}
+      .saved-scan-notes-save{align-self:flex-end}
       .saved-scan-status{display:inline-block;padding:1px 7px;border-radius:99px;font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:.3px}
       .saved-scan-status.done{background:#dcf5e8;color:#14663f}
       .saved-scan-status.running,.saved-scan-status.queued{background:#fff3cd;color:#856404}
@@ -273,6 +277,8 @@
 
       item.addEventListener('click', (e) => {
         if (e.target.closest('.saved-scan-actions button')) return;
+        if (e.target.closest('.saved-scan-notes-input')) return;
+        if (e.target.closest('.saved-scan-notes-save')) return;
         loadScan(scan);
       });
 
@@ -296,6 +302,15 @@
         e.stopPropagation();
         deleteScan(scan);
       });
+      
+      // Event handler for notes save button
+      $('.saved-scan-notes-save', item)?.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const textarea = $('.saved-scan-notes-input', item);
+        if (textarea) {
+          await saveNotes(scan, textarea.value);
+        }
+      });
     });
   }
 
@@ -314,6 +329,7 @@
 
     const basePath = scan.root || '';
     const isComp = compareMode && compareSelection.some((s) => String(s.id) === String(scan.id));
+    const hasNotes = scan.notes && scan.notes.trim().length > 0;
 
     let detailsHTML = '';
     if (CONFIG.showDetailedInfo) {
@@ -322,6 +338,10 @@
           <span class="saved-scan-detail">${esc(formatSize(scan.bytes || 0))}</span>
           <span class="saved-scan-detail">${esc(nf(scan.files || 0))} fichiers</span>
           <span class="saved-scan-detail">${esc(nf(scan.folders || 0))} dossiers</span>
+        </div>
+        <div class="saved-scan-notes-container">
+          <textarea class="saved-scan-notes-input" placeholder="Ajouter une note..." data-scan-id="${esc(scan.id)}">${esc(scan.notes || '')}</textarea>
+          <button type="button" class="btn btn-sm saved-scan-notes-save" data-scan-id="${esc(scan.id)}">Enregistrer notes</button>
         </div>`;
     }
 
@@ -336,6 +356,7 @@
             </span>
             <span class="saved-scan-status ${esc(statusClass)}">${esc(statusLabel)}</span>
             ${isPinned ? '<span class="saved-scan-pin-tag" title="Épinglé : protégé contre le nettoyage automatique">Épinglé</span>' : ''}
+            ${hasNotes ? '<span class="saved-scan-notes-indicator" title="Ce scan a des notes">📝</span>' : ''}
           </div>
           ${detailsHTML}
         </div>
@@ -502,6 +523,26 @@
     }
   }
 
+  async function saveNotes(scan, notes) {
+    try {
+      const res = await fetch('/api/scan/notes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ scanId: scan.id, notes: notes }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || "Erreur d'enregistrement des notes");
+      }
+      scan.notes = notes;
+      renderScans();
+      showMsg('✓ Notes enregistrées');
+    } catch (err) {
+      console.error('[SavedScansList] Erreur enregistrement notes:', err);
+      showMsg(`❌ ${err.message || "Erreur lors de l'enregistrement des notes"}`);
+    }
+  }
+
   function startCompare(scan) {
     if (!compareMode) {
       compareMode = true;
@@ -617,7 +658,13 @@
       }
       const csv = generateCSV(data.data);
       downloadFile('\ufeff' + csv, `scan-${scan.id}-${Date.now()}.csv`, 'text/csv;charset=utf-8');
-      showMsg(`✓ Export réussi (${nf(data.data.entries.length)} éléments)`);
+      
+      // Message avec indicateur de troncature
+      if (data.data.truncated) {
+        showMsg(`⚠️ Export limité à ${nf(data.data.exported_entries)} lignes sur ${nf(data.data.total_entries)} total`);
+      } else {
+        showMsg(`✓ Export réussi (${nf(data.data.entries.length)} éléments)`);
+      }
     } catch (err) {
       console.error('[SavedScansList] Erreur export:', err);
       showMsg(`❌ ${err.message || "Erreur lors de l'export"}`);
@@ -636,7 +683,16 @@
       cell(e.modified || ''),
       cell(e.created || ''),
     ]);
-    return [headers.join(';'), ...rows.map((r) => r.join(';'))].join('\r\n');
+    
+    // Ajouter un commentaire si l'export est tronqué
+    const lines = [];
+    if (data.truncated) {
+      lines.push(`# Export limité à ${data.exported_entries} lignes sur ${data.total_entries} total`);
+    }
+    lines.push(headers.join(';'));
+    lines.push(...rows.map((r) => r.join(';')));
+    
+    return lines.join('\r\n');
   }
 
   function downloadFile(content, filename, mimeType) {
