@@ -891,6 +891,76 @@ const ICON_F = '<svg class="f" aria-hidden="true"><use href="#i-file"/></svg>';
 const PALETTE = ['#4d9d75', '#5195bd', '#dc9452', '#9579b5', '#c87575', '#46a89c', '#a89a51', '#6a81bb', '#cb7b4c', '#718d65'];
 function hashColor(v) { let n = 0; for (const c of String(v)) n = (n * 31 + c.charCodeAt(0)) >>> 0; return PALETTE[n % PALETTE.length]; }
 
+/**
+ * Crée une modale accessible avec gestion clavier complète.
+ * @param {Object} options
+ * @param {string} options.content - HTML de la modale
+ * @param {Function} [options.onClose] - Callback à la fermeture
+ * @param {boolean} [options.trapFocus=true] - Piéger le focus
+ * @returns {Object} {element, close, focusFirst}
+ */
+function createModal({ content, onClose, trapFocus = true }) {
+  const prevFocus = document.activeElement;
+  
+  const modal = document.createElement('div');
+  modal.className = 'modal show';
+  modal.setAttribute('role', 'dialog');
+  modal.setAttribute('aria-modal', 'true');
+  modal.innerHTML = content;
+  
+  // Collecte des éléments focusables
+  const getFocusable = () => {
+    return Array.from(modal.querySelectorAll(
+      'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+    )).filter(el => !el.disabled && el.offsetParent !== null);
+  };
+  
+  // Gestion Escape
+  const onKeyDown = (e) => {
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      close();
+    }
+    
+    // Piège Tab
+    if (trapFocus && e.key === 'Tab') {
+      const focusable = getFocusable();
+      if (focusable.length === 0) return;
+      
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+  };
+  
+  const close = () => {
+    document.removeEventListener('keydown', onKeyDown, true);
+    modal.remove();
+    if (prevFocus && typeof prevFocus.focus === 'function') {
+      prevFocus.focus();
+    }
+    if (onClose) onClose();
+  };
+  
+  document.addEventListener('keydown', onKeyDown, true);
+  document.body.appendChild(modal);
+  
+  const focusFirst = () => {
+    const focusable = getFocusable();
+    if (focusable.length > 0) focusable[0].focus();
+  };
+  
+  return { element: modal, close, focusFirst };
+}
+window.createModal = createModal;
+
 /* ================= I18N (FR / EN / AR réel via /api/translations) ================= */
 const EXTRA_I18N = {
   fr: {
@@ -1232,12 +1302,29 @@ byId('scanSelDisks').onclick = async () => {
   const paths = $$('#disksList .dchk:checked').map((c) => c.value);
   if (!paths.length) return toast('Cochez au moins un disque.');
   closeMenu();
+  
+  let completed = 0;
   for (let i = 0; i < paths.length; i++) {
-    scanIn.value = paths[i];
+    const path = paths[i];
+    scanIn.value = path;
     syncSb();
-    toast(`Analyse du disque ${paths[i]} (${i + 1}/${paths.length})…`);
-    await runScan('full');
+    
+    // Afficher indicateur "Disque X/Y" dans #ptxt
+    byId('ptxt').innerHTML = `<b>Disque ${i + 1}/${paths.length}</b> : ${esc(path)}`;
+    toast(`Analyse du disque ${path} (${i + 1}/${paths.length})…`);
+    
+    const result = await runScan('full');
+    
+    // Vérifier le statut et arrêter si erreur ou interruption
+    if (result && ['stopped', 'interrupted', 'error'].includes(result.status)) {
+      toast(`⚠️ Scan interrompu sur ${path}. Arrêt de la file.`);
+      break;
+    }
+    
+    completed++;
   }
+  
+  toast(`${completed}/${paths.length} disque(s) scanné(s).`);
 };
 
 function paintGauge(label, used, total, pct) {
@@ -1414,30 +1501,29 @@ async function updateProgress(id) {
 
 function showRefreshSummary(stats, totalFiles) {
   const unchanged = Math.max(0, (totalFiles || 0) - (stats.updated || 0) - (stats.added || 0));
-  const modal = document.createElement('div');
-  modal.className = 'modal show';
-  modal.setAttribute('role', 'dialog');
-  modal.setAttribute('aria-modal', 'true');
-  modal.innerHTML = `
-    <div class="dialog">
-      <h3>✓ Actualisation terminée</h3>
-      <div style="margin:8px 0;line-height:1.9;font-size:13px">
-        <div style="color:var(--ok)">↻ <b>${nf(stats.updated)}</b> fichier(s) modifié(s)</div>
-        <div style="color:var(--t-space)">＋ <b>${nf(stats.added)}</b> fichier(s) ajouté(s)</div>
-        <div style="color:var(--bad)">✖ <b>${nf(stats.deleted)}</b> fichier(s) supprimé(s)</div>
-        <div style="color:var(--muted);font-size:11.5px;margin-top:4px">→ ${nf(unchanged)} inchangé(s)</div>
-      </div>
-      <div class="dialog-actions">
-        <button type="button" class="btn" data-ok>Fermer</button>
-        <button type="button" class="btn btn-primary" data-chg>Voir les changements →</button>
-      </div>
-    </div>`;
-  const close = () => modal.remove();
-  modal.onclick = (e) => {
-    if (e.target === modal || e.target.closest('[data-ok]')) close();
-    else if (e.target.closest('[data-chg]')) { close(); showTab('changements'); }
+  const modalObj = createModal({
+    content: `
+      <div class="dialog">
+        <h3>✓ Actualisation terminée</h3>
+        <div style="margin:8px 0;line-height:1.9;font-size:13px">
+          <div style="color:var(--ok)">↻ <b>${nf(stats.updated)}</b> fichier(s) modifié(s)</div>
+          <div style="color:var(--t-space)">＋ <b>${nf(stats.added)}</b> fichier(s) ajouté(s)</div>
+          <div style="color:var(--bad)">✖ <b>${nf(stats.deleted)}</b> fichier(s) supprimé(s)</div>
+          <div style="color:var(--muted);font-size:11.5px;margin-top:4px">→ ${nf(unchanged)} inchangé(s)</div>
+        </div>
+        <div class="dialog-actions">
+          <button type="button" class="btn" data-ok>Fermer</button>
+          <button type="button" class="btn btn-primary" data-chg>Voir les changements →</button>
+        </div>
+      </div>`,
+    onClose: null,
+    trapFocus: true
+  });
+  modalObj.element.onclick = (e) => {
+    if (e.target === modalObj.element || e.target.closest('[data-ok]')) modalObj.close();
+    else if (e.target.closest('[data-chg]')) { modalObj.close(); showTab('changements'); }
   };
-  document.body.appendChild(modal);
+  modalObj.focusFirst();
 }
 
 async function monitorScan(id, silent = false) {
@@ -1498,10 +1584,12 @@ async function runScan(mode = 'full') {
     jobId = String(res.job);
     await window.SavedScansList?.reload();
     window.SavedScansList?.setCurrentScan(jobId);
-    await monitorScan(jobId, isRefresh);
+    const result = await monitorScan(jobId, isRefresh);
+    return result;
   } catch (err) {
     updateScanButtons('idle');
     toast('❌ ' + err.message);
+    return { status: 'error', message: err.message };
   }
 }
 
@@ -3091,23 +3179,23 @@ async function dupSearch(append = false) {
 }
 
 async function compareGroup(name, copies, keys, vals, fromRow = false) {
-  const modal = document.createElement('div');
-  modal.className = 'modal show';
-  modal.setAttribute('role', 'dialog');
-  modal.setAttribute('aria-modal', 'true');
-  modal.innerHTML = `<div class="dialog" style="max-width:760px"><h3>⇄ Comparaison : ${esc(name)}</h3><p class="note-s" id="dcSub">Chargement des copies…</p><div class="table-scroll" id="dcTblBox"></div><div class="dialog-actions"><button type="button" class="btn" data-close>Fermer</button></div></div>`;
-  const close = () => modal.remove();
-  modal.onclick = (e) => { if (e.target === modal || e.target.closest('[data-close]')) close(); };
-  document.body.appendChild(modal);
+  const modalObj = createModal({
+    content: `<div class="dialog" style="max-width:760px"><h3>⇄ Comparaison : ${esc(name)}</h3><p class="note-s" id="dcSub">Chargement des copies…</p><div class="table-scroll" id="dcTblBox"></div><div class="dialog-actions"><button type="button" class="btn" data-close>Fermer</button></div></div>`,
+    onClose: null,
+    trapFocus: true
+  });
+  const modal = modalObj.element;
+  modal.onclick = (e) => { if (e.target === modal || e.target.closest('[data-close]')) modalObj.close(); };
+  modalObj.focusFirst();
   try {
     const res = await post('/api/dupmembers', { scan_id: jobId, keys, vals, hide_system: hideSys() });
-    if (fromRow && res.total < 2) { close(); return toast("Aucun autre fichier identique trouvé."); }
+    if (fromRow && res.total < 2) { modalObj.close(); return toast("Aucun autre fichier identique trouvé."); }
     $('#dcSub', modal).textContent = `${nf(res.total)} copie(s) · critères : ${keys.join(', ')}`;
     $('#dcTblBox', modal).innerHTML = `<table class="data-tbl"><thead><tr><th>Chemin</th><th>Taille</th><th>Création</th><th>Modifié</th><th></th></tr></thead><tbody>${
       res.rows.map((r) => `<tr><td class="pathcell" title="${esc(r.path)}">${esc(r.path)}</td><td class="num">${esc(sizeFmt(r.size))}</td><td>${esc(dateFmt(r.created))}</td><td>${esc(dateFmt(r.modified))}</td><td><button type="button" class="btn btn-sm" data-op="${esc(r.path)}">Emplacement</button></td></tr>`).join('')
     }</tbody></table>`;
     $('#dcTblBox', modal).onclick = (e) => { const b = e.target.closest('[data-op]'); if (b) openLocation(b.dataset.op); };
-  } catch (err) { close(); toast('❌ ' + err.message); }
+  } catch (err) { modalObj.close(); toast('❌ ' + err.message); }
 }
 
 function renderDoublonsView() {
@@ -3707,9 +3795,8 @@ async function renderHistoriqueView() {
       const idx = Number(b.dataset.hcmp);
       try {
         const cmp = await post('/api/history/compare', { root: rPath, date1: hist[idx + 1].timestamp, date2: hist[idx].timestamp });
-        const modal = document.createElement('div');
-        modal.className = 'modal show';
-        modal.innerHTML = `<div class="dialog" style="max-width:640px"><h3>📈 Comparaison historique</h3>
+        const modalObj = createModal({
+          content: `<div class="dialog" style="max-width:640px"><h3>📈 Comparaison historique</h3>
           <p class="note-s">${esc(dateFmt(cmp.date1))} → ${esc(dateFmt(cmp.date2))}</p>
           <div style="display:grid;gap:6px;padding:10px;background:var(--p0);border-radius:10px">
             <div>Variation taille : <b>${esc(sgnFmt(cmp.size_diff))}</b></div>
@@ -3717,9 +3804,12 @@ async function renderHistoriqueView() {
             <div>Fichiers : <b>${cmp.files_diff >= 0 ? '+' : ''}${nf(cmp.files_diff)}</b></div>
           </div>
           ${(cmp.growing_folders || []).length ? `<div class="table-scroll" style="max-height:220px"><table class="data-tbl"><thead><tr><th>Dossier en hausse</th><th>Croissance</th><th>Hebdo</th></tr></thead><tbody>${cmp.growing_folders.map((g) => `<tr><td class="pathcell">${esc(g.path)}</td><td class="num">+${esc(sizeFmt(g.growth))}</td><td class="num">${g.weekly_growth_pct}%</td></tr>`).join('')}</tbody></table></div>` : ''}
-          <div class="dialog-actions"><button type="button" class="btn btn-primary" data-close>Fermer</button></div></div>`;
-        modal.onclick = (e) => { if (e.target === modal || e.target.closest('[data-close]')) modal.remove(); };
-        document.body.appendChild(modal);
+          <div class="dialog-actions"><button type="button" class="btn btn-primary" data-close>Fermer</button></div></div>`,
+          onClose: null,
+          trapFocus: true
+        });
+        modalObj.element.onclick = (e) => { if (e.target === modalObj.element || e.target.closest('[data-close]')) modalObj.close(); };
+        modalObj.focusFirst();
       } catch (err) { toast('❌ ' + err.message); }
     });
   } catch (err) { body.innerHTML = emptyCardHTML('Erreur Historique', esc(err.message), false); }

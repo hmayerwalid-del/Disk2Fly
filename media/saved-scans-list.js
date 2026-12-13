@@ -518,12 +518,8 @@
 
   function showComparisonModal(comparison) {
     const diff = comparison.differences;
-    const prev = document.activeElement;
-    const modal = document.createElement('div');
-    modal.className = 'modal show';
-    modal.setAttribute('role', 'dialog');
-    modal.setAttribute('aria-modal', 'true');
-    modal.innerHTML = `
+    const modalObj = window.createModal({
+      content: `
       <div class="dialog" style="max-width:580px">
         <h3>📊 Comparaison des analyses</h3>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0">
@@ -563,24 +559,14 @@
         <div class="dialog-actions">
           <button type="button" class="btn btn-primary" data-close>Fermer</button>
         </div>
-      </div>`;
-    const close = () => {
-      document.removeEventListener('keydown', onKey, true);
-      modal.remove();
-      prev?.focus?.();
-    };
-    const onKey = (e) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation();
-        close();
-      }
-    };
-    modal.addEventListener('click', (e) => {
-      if (e.target === modal || e.target.closest('[data-close]')) close();
+      </div>`,
+      onClose: null,
+      trapFocus: true
     });
-    document.addEventListener('keydown', onKey, true);
-    document.body.appendChild(modal);
-    modal.querySelector('[data-close]').focus();
+    modalObj.element.addEventListener('click', (e) => {
+      if (e.target === modalObj.element || e.target.closest('[data-close]')) modalObj.close();
+    });
+    modalObj.focusFirst();
   }
 
   async function exportScan(scan) {
