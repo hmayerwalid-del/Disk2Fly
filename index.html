@@ -24,6 +24,30 @@ body{font:13px/1.4 var(--font);color:var(--text);background:#eceaff;-webkit-font
 .btn,.tab,.pill,.tag,.stat span,.lab,.eyebrow,.hero-text h2,.brand h1,.disk b,.excl-toggle,.pm,svg{
   -webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none}
 .hero,.card,.disks,.stats,.tabs,.hero-text,.brand,.tags{-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none}
+/* Labels de formulaires et autres éléments UI */
+label,.fg label,.fl,.ph,.disks-h,.toolbar,.sidebar,.navbar,.th,.foot,.exh,.sortcard,.page h2,.page h3,.node,.tnode,.empty b,.pick b{
+  -webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none}
+/* Tableau de résultats - EN-TÊTES ET LIGNES */
+.th,.th span,.tr,.tr span,.tbl .nm,.sz,.share,.up,.dn,.fl0{
+  -webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none}
+/* Exception : permettre la sélection dans les inputs de recherche/filtres */
+.tbl input[type="text"],.tbl input[type="search"],.field input{
+  -webkit-user-select:text;-moz-user-select:text;-ms-user-select:text;user-select:text}
+/* Titres et en-têtes */
+h1,h2,h3,h4,.card-title,.section-title,.mh,.caps,.exh h3,.empty strong{
+  -webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none}
+/* Zone de dépôt et messages */
+.drop-zone,.drop-zone p,.drop-zone h3,.empty,.empty p,.note-s,.hint,.warn{
+  -webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none}
+/* Texte des boutons et liens interactifs - GLOBAL */
+button,button *,.btn *,.tab *,a.btn,a.tab,.chip,.chip *,.badge,.badge *,.count-b,.tl,.tl *{
+  -webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none}
+/* Navigation et menus */
+.menu,.menu *,.mrow,.mrow *,.saved-actions,.saved-actions *,nav,nav *,.breadcrumb,.breadcrumb *{
+  -webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none}
+/* Titres de sections et instructions */
+.exh,.exh *,.page-heading,.page-heading *,.section-header,.section-header *{
+  -webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none}
 svg{width:15px;height:15px;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 body::before{content:"D2F";position:fixed;inset:0;display:grid;place-items:center;font:400 38vw/1 WM,sans-serif;color:var(--vd2);opacity:.045;transform:rotate(-24deg);pointer-events:none;z-index:0;text-shadow:3px 3px 0 var(--v1),6px 6px 0 var(--p3)}
 .app{position:relative;z-index:1;display:flex;flex-direction:column;gap:10px;min-height:100vh;padding:10px 14px 14px}
@@ -506,6 +530,21 @@ html.hc ::-webkit-scrollbar-thumb{background:var(--vd2) padding-box}html.hc ::-w
   background:linear-gradient(to right,color-mix(in srgb,var(--c,#7bc67e) 26%,transparent) var(--w,0%),transparent 0) no-repeat,linear-gradient(to right,var(--c,#7bc67e) var(--w,0%),transparent 0) left bottom/100% 3px no-repeat}
 [dir=rtl] .tr .sz{background:linear-gradient(to left,color-mix(in srgb,var(--c,#7bc67e) 26%,transparent) var(--w,0%),transparent 0) no-repeat,linear-gradient(to left,var(--c,#7bc67e) var(--w,0%),transparent 0) right bottom/100% 3px no-repeat}
 html.hc .tchips,html.hc .dropz{box-shadow:inset 0 0 0 2px var(--vd2)}
+/* Correction fil d'Ariane */
+.breadcrumb {
+  display: flex !important;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  white-space: nowrap;
+  max-width: 100%;
+}
+.breadcrumb > * {
+  flex-shrink: 0;
+}
+.breadcrumb button {
+  display: inline-flex !important;
+}
 </style>
 </head>
 <body>
@@ -1152,6 +1191,13 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&!dlgEl&&ck.hidden)closeDetai
   if(e.ctrlKey&&e.key.toLowerCase()==='l'&&!$('#v-explorateur').hidden){e.preventDefault();editPath()}});
 vReady=true;chips();
 </script>
+
+<!-- Corrections et améliorations Disk2Fly -->
+<script src="media/corrections.js"></script>
+<!-- Liste personnalisée des analyses enregistrées -->
+<script src="media/saved-scans-list.js"></script>
+
 <input type="file" id="dirFallback" webkitdirectory hidden>
 </body>
 </html>
+

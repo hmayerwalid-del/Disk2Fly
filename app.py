@@ -89,8 +89,11 @@ CREATE TABLE IF NOT EXISTS scans(
     files INTEGER DEFAULT 0, folders INTEGER DEFAULT 0, bytes INTEGER DEFAULT 0,
     errors INTEGER DEFAULT 0, created TEXT NOT NULL, updated TEXT NOT NULL,
     mode TEXT DEFAULT 'full', message TEXT DEFAULT '', exclude_json TEXT DEFAULT '{}',
-    next_id INTEGER DEFAULT 1, stats_json TEXT);
+    next_id INTEGER DEFAULT 1, stats_json TEXT,
+    saved INTEGER DEFAULT 1, pinned INTEGER DEFAULT 0, notes TEXT DEFAULT '',
+    auto_cleanup_date TEXT);
 CREATE INDEX IF NOT EXISTS scans_root ON scans(root, created DESC);
+CREATE INDEX IF NOT EXISTS scans_saved ON scans(saved, pinned);
 CREATE TABLE IF NOT EXISTS entries(
     sid INTEGER NOT NULL, id INTEGER NOT NULL, parent INTEGER, name TEXT NOT NULL,
     fl INTEGER NOT NULL, size INTEGER NOT NULL, ct INTEGER, mt INTEGER,
@@ -150,6 +153,12 @@ def connect() -> sqlite3.Connection:
 
 def now() -> str:
     return datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+def auto_cleanup_date() -> str:
+    """Retourne la date de nettoyage automatique (7 jours à partir de maintenant)."""
+    from datetime import timedelta
+    return (datetime.now().astimezone() + timedelta(days=7)).isoformat(timespec="seconds")
 
 
 def fmt_ts(ts) -> str | None:
@@ -888,8 +897,10 @@ def start_scan(root: str, refresh: bool, exclusions) -> str:
                        "errors=0, exclude_json=? WHERE id=?", (stamp, stamp, json.dumps(rules, ensure_ascii=False), sid))
             db.execute("DELETE FROM pending WHERE sid=?", (sid,))
         else:
-            cur = db.execute("INSERT INTO scans(root,status,created,updated,mode,exclude_json,next_id) "
-                             "VALUES(?,?,?,?,?,?,2)", (root, "queued", stamp, stamp, "full", json.dumps(rules, ensure_ascii=False)))
+            cleanup_date = auto_cleanup_date()
+            cur = db.execute("INSERT INTO scans(root,status,created,updated,mode,exclude_json,next_id,saved,pinned,auto_cleanup_date) "
+                             "VALUES(?,?,?,?,?,?,2,1,0,?)", 
+                             (root, "queued", stamp, stamp, "full", json.dumps(rules, ensure_ascii=False), cleanup_date))
             sid, root_id = cur.lastrowid, 1
             sys_root = bool(getattr(st, "st_file_attributes", 0) & 0x4) or (
                 os.path.basename(root).casefold() in SYSTEM_NAMES and is_anchor(os.path.dirname(root)))
@@ -2407,8 +2418,121 @@ def api_ignore_checkpoint(data: dict) -> dict:
     return {"ok": True}
 
 
+def api_export_scan(scan_id: int) -> dict:
+    """Exporte un scan en format CSV/JSON."""
+    with closing(connect()) as db:
+        # Récupérer les métadonnées du scan
+        scan = db.execute("SELECT * FROM scans WHERE id=?", (scan_id,)).fetchone()
+        if not scan:
+            raise ApiError(404, "Scan introuvable")
+        
+        # Récupérer les entrées (top 1000 pour limiter la taille)
+        entries = db.execute("""
+            SELECT name, size, fl, mt, ct 
+            FROM entries 
+            WHERE sid=? 
+            ORDER BY size DESC 
+            LIMIT 1000
+        """, (scan_id,)).fetchall()
+        
+        return {
+            "scan": {
+                "id": scan["id"],
+                "root": scan["root"],
+                "created": scan["created"],
+                "files": scan["files"],
+                "folders": scan["folders"],
+                "bytes": scan["bytes"],
+                "status": scan["status"]
+            },
+            "entries": [
+                {
+                    "name": e[0],
+                    "size": e[1],
+                    "is_dir": bool(e[2] & 2),
+                    "modified": fmt_ts(e[3]),
+                    "created": fmt_ts(e[4])
+                }
+                for e in entries
+            ]
+        }
+
+
+def api_compare_scans(scan_id_1: int, scan_id_2: int) -> dict:
+    """Compare deux scans et retourne les différences."""
+    with closing(connect()) as db:
+        # Récupérer les deux scans
+        scan1 = db.execute("SELECT * FROM scans WHERE id=?", (scan_id_1,)).fetchone()
+        scan2 = db.execute("SELECT * FROM scans WHERE id=?", (scan_id_2,)).fetchone()
+        
+        if not scan1 or not scan2:
+            raise ApiError(404, "Un ou plusieurs scans introuvables")
+        
+        # Calculer les différences
+        diff = {
+            "scan1": {
+                "id": scan1["id"],
+                "root": scan1["root"],
+                "date": scan1["created"],
+                "files": scan1["files"],
+                "folders": scan1["folders"],
+                "bytes": scan1["bytes"]
+            },
+            "scan2": {
+                "id": scan2["id"],
+                "root": scan2["root"],
+                "date": scan2["created"],
+                "files": scan2["files"],
+                "folders": scan2["folders"],
+                "bytes": scan2["bytes"]
+            },
+            "differences": {
+                "files_diff": scan2["files"] - scan1["files"],
+                "folders_diff": scan2["folders"] - scan1["folders"],
+                "bytes_diff": scan2["bytes"] - scan1["bytes"],
+                "files_percent": ((scan2["files"] - scan1["files"]) / scan1["files"] * 100) if scan1["files"] > 0 else 0,
+                "bytes_percent": ((scan2["bytes"] - scan1["bytes"]) / scan1["bytes"] * 100) if scan1["bytes"] > 0 else 0
+            }
+        }
+        
+        return diff
+
+
+def api_cleanup_old_scans() -> dict:
+    """Nettoie les scans non épinglés dont la date de nettoyage automatique est dépassée."""
+    with closing(connect()) as db:
+        current_time = now()
+        
+        # Trouver les scans à nettoyer
+        old_scans = db.execute("""
+            SELECT id, root 
+            FROM scans 
+            WHERE pinned=0 
+            AND saved=1 
+            AND auto_cleanup_date IS NOT NULL 
+            AND auto_cleanup_date < ?
+            AND status='done'
+        """, (current_time,)).fetchall()
+        
+        deleted_ids = []
+        for scan_id, root in old_scans:
+            try:
+                delete_scan_rows(db, scan_id)
+                deleted_ids.append(scan_id)
+            except Exception as e:
+                print(f"[Disk2Fly] Erreur nettoyage scan {scan_id}: {e}")
+        
+        return {
+            "deleted": len(deleted_ids),
+            "ids": deleted_ids,
+            "message": f"{len(deleted_ids)} scan(s) nettoyé(s) automatiquement"
+        }
+
+
 # ───────────────────────── HTTP ─────────────────────────
-CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; "
+CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+       "font-src 'self' data: https://fonts.gstatic.com; "
+       "img-src 'self' data: blob:; "
        "connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 BOOT = ('<script>(()=>{const t=%s,f=window.fetch;window.fetch=(u,o={})=>{const h=new Headers(o.headers||{});'
         'h.set("X-Disk2Fly-Token",t);if(typeof o.body==="string"&&!h.has("Content-Type"))h.set("Content-Type","application/json");'
@@ -2671,6 +2795,53 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(paths, list) or not paths:
                 raise ApiError(400, "Aucun élément sélectionné.")
             self.send_json({"results": delete_paths(parse_sid(data.get("scan_id")), paths, bool(data.get("hide_system")))})
+        elif route == "/api/delete-scan":
+            # Alias for /api/scans/delete (single scan) - used by corrections.js
+            scan_id = data.get("scan_id") or data.get("scanId")
+            if not scan_id:
+                raise ApiError(400, "scan_id requis")
+            result = delete_scans(scan_id, False)
+            self.send_json({"success": True, "message": "Analyse supprimée", **result})
+        elif route == "/api/clean-scans":
+            # Alias for /api/scans/delete (all completed) - used by corrections.js
+            result = delete_scans(None, True)
+            self.send_json({"success": True, "deleted": result.get("deleted", 0), **result})
+        elif route == "/api/open-folder":
+            # Alias for /api/open - used by corrections.js
+            path = str(data.get("path", "")).strip()
+            if not path:
+                raise ApiError(400, "Chemin requis")
+            open_location(path)
+            self.send_json({"success": True, "message": "Dossier ouvert"})
+        elif route == "/api/scan/pin":
+            # Épingler/désépingler un scan
+            scan_id = parse_sid(data.get("scan_id") or data.get("scanId"))
+            pinned = bool(data.get("pinned", True))
+            with closing(connect()) as db:
+                db.execute("UPDATE scans SET pinned=?, auto_cleanup_date=NULL WHERE id=?", (1 if pinned else 0, scan_id))
+            self.send_json({"success": True, "pinned": pinned, "message": "Scan épinglé" if pinned else "Scan désépinglé"})
+        elif route == "/api/scan/notes":
+            # Ajouter/modifier des notes sur un scan
+            scan_id = parse_sid(data.get("scan_id") or data.get("scanId"))
+            notes = str(data.get("notes", "")).strip()
+            with closing(connect()) as db:
+                db.execute("UPDATE scans SET notes=? WHERE id=?", (notes, scan_id))
+            self.send_json({"success": True, "message": "Notes mises à jour"})
+        elif route == "/api/scan/export":
+            # Exporter un scan en CSV
+            scan_id = parse_sid(data.get("scan_id") or data.get("scanId"))
+            export_data = api_export_scan(scan_id)
+            self.send_json({"success": True, "data": export_data})
+        elif route == "/api/scan/compare":
+            # Comparer deux scans
+            scan_id_1 = parse_sid(data.get("scan_id_1") or data.get("scanId1"))
+            scan_id_2 = parse_sid(data.get("scan_id_2") or data.get("scanId2"))
+            comparison = api_compare_scans(scan_id_1, scan_id_2)
+            self.send_json({"success": True, "comparison": comparison})
+        elif route == "/api/scan/cleanup-old":
+            # Nettoyer les scans non épinglés dont la date de nettoyage est dépassée
+            result = api_cleanup_old_scans()
+            self.send_json({"success": True, **result})
         else:
             raise ApiError(404, "Route inconnue")
 

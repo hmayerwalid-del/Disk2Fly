@@ -1,0 +1,69 @@
+# CORRECTIONS DISK2FLY
+# Date: 12/12/2024
+
+## 1. CORRECTIONS.JS - Désactiver l'arborescence bugguée
+
+Dans le fichier media/corrections.js, à la ligne ~308:
+
+REMPLACER:
+function initTreeView() {
+  $$('.tree .node').forEach(node => {
+    const toggle = $('.tg', node);
+    if (toggle && toggle.textContent === '▸') {
+      node.style.cursor = 'pointer';
+      node.addEventListener('click', (e) => {
+        e.stopPropagation();
+        loadChildren(node);
+      });
+    }
+  });
+}
+
+PAR:
+function initTreeView() {
+  console.log('⚠️ Arborescence désactivée temporairement (bug d''infini loop)');
+  // L''arborescence est gérée par le code principal de l''application
+  return;
+}
+
+## 2. INDEX.HTML - Corriger le fil d'Ariane
+
+Dans index.html, dans la section <style>, ajouter:
+
+.breadcrumb {
+  display: flex !important;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.breadcrumb > * {
+  flex-shrink: 0;
+}
+
+.breadcrumb button {
+  display: inline-flex !important;
+}
+
+## 3. APP.PY - Vérifier la migration de la base
+
+Exécuter dans Python:
+
+python -c "import sqlite3; db=sqlite3.connect(''disk2fly.sqlite3''); print([r[1] for r in db.execute(''PRAGMA table_info(scans)'')])"
+
+Si ''saved'' n''apparaît PAS dans la liste, exécuter:
+
+ALTER TABLE scans ADD COLUMN saved INTEGER DEFAULT 1;
+ALTER TABLE scans ADD COLUMN pinned INTEGER DEFAULT 0;
+ALTER TABLE scans ADD COLUMN notes TEXT DEFAULT '''';
+ALTER TABLE scans ADD COLUMN auto_cleanup_date TEXT;
+CREATE INDEX IF NOT EXISTS scans_saved ON scans(saved, pinned);
+
+## 4. REDÉMARRER
+
+1. Arrêter le serveur (Ctrl+C)
+2. python app.py --open
+3. Dans le navigateur: Ctrl+Shift+R (vider cache)
+
