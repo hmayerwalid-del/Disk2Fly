@@ -2253,6 +2253,7 @@ def api_history_snapshot(data: dict) -> dict:
             
             # Enregistrer dans history
             timestamp = int(time.time())
+            db.execute("BEGIN IMMEDIATE")
             db.execute(
                 "INSERT INTO history (timestamp, root, total_size, free_space, file_count, snapshot_data) "
                 "VALUES (?, ?, ?, ?, ?, ?)",

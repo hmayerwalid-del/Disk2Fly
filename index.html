@@ -89,6 +89,8 @@ svg{width:15px;height:15px;flex:none;stroke:currentColor;fill:none;stroke-width:
 .card.col{flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:8px}
 .line{display:flex;align-items:center;align-content:flex-start;gap:8px;flex-wrap:wrap}
 .line .path{flex:1 1 260px}
+.scan-line .path{flex:1 1 240px;max-width:460px}
+.scan-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-inline-start:auto}
 .vsep{width:1px;height:22px;background:var(--p2)}
 .lab{font:800 9.5px var(--font);letter-spacing:.8px;text-transform:uppercase;color:var(--v3);display:flex;align-items:center;gap:6px}
 .excl-toggle{display:flex;align-items:center;gap:10px;flex:1 1 200px;min-width:0;padding:0 4px 0 10px;height:30px;border:0;border-radius:99px;cursor:pointer;
@@ -165,7 +167,7 @@ input[type=checkbox]{accent-color:var(--v1);width:14px;height:14px;flex:none;cur
 
 /* Récents */
 .recents{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.recents[hidden]{display:none}
-.line .recents{flex:1 1 auto;min-width:200px}
+.line .recents{flex:0 1 auto;min-width:0;padding-inline-start:10px;border-inline-start:1px solid var(--p2)}
 .rc{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 10px;border:0;border-radius:99px;background:var(--p0);color:var(--vd2);cursor:pointer;
   font:600 11px "DejaVu Sans Mono",ui-monospace,monospace;box-shadow:inset 0 0 0 1px var(--p2)}
 .rc:hover{background:#fff;box-shadow:inset 0 0 0 1px var(--p3)}.rc svg{width:12px;height:12px;color:var(--gold-d)}.rc.x{padding:0 7px;color:var(--bad)}
@@ -572,18 +574,20 @@ html.hc .tr{border-bottom-color:var(--p3)}html.hc .tr.sel{box-shadow:inset 5px 0
   </header>
 
   <section class="card col" id="scanCard" aria-label="Scan">
-    <div class="line">
+    <div class="line scan-line">
       <label class="path">
         <svg><use href="#i-disk"/></svg>
         <input id="rootPath" class="field" list="pathHistory" type="text" value="C:\" placeholder="Lecteur ou dossier, ex. C:\Users" data-i18n-placeholder="path_placeholder" aria-label="Chemin à analyser">
       </label>
       <datalist id="pathHistory"></datalist>
       <button type="button" class="btn" id="bBrowse" title="Choisir un dossier ou un lecteur"><svg><use href="#i-folder"/></svg><span data-i18n="browse_btn">Parcourir…</span></button>
-      <button type="button" class="btn btn-primary" id="bStart" title="Lancer l'analyse"><svg><use href="#i-play"/></svg><span data-i18n="analyze_btn">Analyser</span></button>
-      <button type="button" class="btn btn-gold" id="bRefresh" title="Mise à jour rapide"><svg><use href="#i-refresh"/></svg><span data-i18n="refresh">Actualiser</span></button>
-      <button type="button" class="btn" id="bPause" disabled><svg><use id="pIco" href="#i-pause"/></svg><span id="pLbl" data-i18n="pause">Pause</span></button>
-      <button type="button" class="btn btn-danger" id="bStop" disabled><svg><use href="#i-stop"/></svg><span data-i18n="stop">Arrêter</span></button>
       <div class="recents" id="recents" hidden aria-label="Dossiers récents"></div>
+      <div class="scan-actions">
+        <button type="button" class="btn btn-primary" id="bStart" title="Lancer l'analyse"><svg><use href="#i-play"/></svg><span data-i18n="analyze_btn">Analyser</span></button>
+        <button type="button" class="btn btn-gold" id="bRefresh" title="Mise à jour rapide"><svg><use href="#i-refresh"/></svg><span data-i18n="refresh">Actualiser</span></button>
+        <button type="button" class="btn" id="bPause" disabled><svg><use id="pIco" href="#i-pause"/></svg><span id="pLbl" data-i18n="pause">Pause</span></button>
+        <button type="button" class="btn btn-danger" id="bStop" disabled><svg><use href="#i-stop"/></svg><span data-i18n="stop">Arrêter</span></button>
+      </div>
     </div>
 
     <div class="prog" id="prog" hidden role="status" aria-live="polite">
