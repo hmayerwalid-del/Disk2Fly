@@ -1166,9 +1166,9 @@ function readExclusions() {
   return {
     paths: $$('#paths input').map((x) => x.value.trim()).filter(Boolean).join('; '),
     extensions: byId('excludeExtensions').value.trim(),
-    system: byId('excludeSystem').checked,
-    date_from: byId('excludeDateFrom').value,
-    date_to: byId('excludeDateTo').value,
+    system: byId('excludeSystem')?.checked ?? false,
+    date_from: byId('excludeDateFrom')?.value ?? '',
+    date_to: byId('excludeDateTo')?.value ?? '',
     min_size: minVal !== null && Number.isFinite(minVal) ? Math.round(minVal) : null,
     max_size: maxVal !== null && Number.isFinite(maxVal) ? Math.round(maxVal) : null,
   };
@@ -1182,9 +1182,12 @@ function applySavedExclusions(raw) {
   for (let i = 1; i < arr.length; i++) addExclPathRow(arr[i]);
   renum();
   byId('excludeExtensions').value = Array.isArray(x.extensions) ? x.extensions.join('; ') : (x.extensions || '');
-  byId('excludeSystem').checked = !!x.system;
-  byId('excludeDateFrom').value = x.date_from || '';
-  byId('excludeDateTo').value = x.date_to || '';
+  const sysEl = byId('excludeSystem');
+  if (sysEl) sysEl.checked = !!x.system;
+  const dateFromEl = byId('excludeDateFrom');
+  if (dateFromEl) dateFromEl.value = x.date_from || '';
+  const dateToEl = byId('excludeDateTo');
+  if (dateToEl) dateToEl.value = x.date_to || '';
   const setSz = (id, bytes) => {
     if (bytes == null || bytes === '') { byId(id).value = ''; return; }
     const units = [1073741824, 1048576, 1024, 1];

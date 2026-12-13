@@ -447,15 +447,6 @@
         </div>
       </div>`;
   }
-          <button type="button" class="saved-scan-share" title="Copier le résumé" aria-label="Partager">
-            <svg aria-hidden="true"><use href="#i-share"/></svg>
-          </button>
-          <button type="button" class="saved-scan-delete" title="Supprimer cette analyse" aria-label="Supprimer">
-            <svg aria-hidden="true"><use href="#i-trash"/></svg>
-          </button>
-        </div>
-      </div>`;
-  }
 
   async function loadScan(scan) {
     currentScanId = String(scan.id);
