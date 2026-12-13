@@ -130,6 +130,18 @@ CREATE TABLE IF NOT EXISTS scan_checkpoints(
     status TEXT DEFAULT 'running');
 CREATE INDEX IF NOT EXISTS checkpoint_scan_id ON scan_checkpoints(scan_id, timestamp DESC);
 CREATE INDEX IF NOT EXISTS checkpoint_sid ON scan_checkpoints(sid, timestamp DESC);
+CREATE TABLE IF NOT EXISTS operations(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    timestamp TEXT NOT NULL,
+    operation TEXT NOT NULL,
+    target_type TEXT,
+    target_path TEXT,
+    target_count INTEGER DEFAULT 1,
+    success INTEGER DEFAULT 1,
+    error TEXT,
+    scan_id INTEGER);
+CREATE INDEX IF NOT EXISTS operations_ts ON operations(timestamp DESC);
+CREATE INDEX IF NOT EXISTS operations_scan ON operations(scan_id);
 """
 
 
@@ -153,6 +165,18 @@ def connect() -> sqlite3.Connection:
 
 def now() -> str:
     return datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+def log_operation(db: sqlite3.Connection, operation: str, target_type: str = None, 
+                  target_path: str = None, target_count: int = 1, 
+                  success: bool = True, error: str = None, scan_id: int = None):
+    """Enregistre une opération dans le journal operations."""
+    db.execute("""
+        INSERT INTO operations(timestamp, operation, target_type, target_path, 
+                              target_count, success, error, scan_id)
+        VALUES(?, ?, ?, ?, ?, ?, ?, ?)
+    """, (now(), operation, target_type, target_path, target_count, 
+          1 if success else 0, error, scan_id))
 
 
 def auto_cleanup_date() -> str:
@@ -2133,10 +2157,15 @@ def delete_paths(sid: int, paths: list, hide_system: bool = False) -> list[dict]
                 removed_any = True
                 covered.append(os.path.normcase(path) + os.sep)
                 results.append({"path": raw, "ok": True})
+                # Log successful deletion
+                log_operation(db, 'delete', 'file', raw, 1, True, None, sid)
             except (ValueError, OSError, subprocess.CalledProcessError, sqlite3.Error) as exc:
                 if db.in_transaction:
                     db.execute("ROLLBACK")
-                results.append({"path": raw, "ok": False, "error": str(exc)[:200]})
+                error_msg = str(exc)[:200]
+                results.append({"path": raw, "ok": False, "error": error_msg})
+                # Log failed deletion
+                log_operation(db, 'delete', 'file', raw, 1, False, error_msg, sid)
         if removed_any:
             shrink(db)
     return results
@@ -2718,6 +2747,16 @@ def api_compare_scans(scan_id_1: int, scan_id_2: int) -> dict:
         if not scan1 or not scan2:
             raise ApiError(404, "Un ou plusieurs scans introuvables")
         
+        # Vérifier si les racines sont différentes
+        different_roots = scan1["root"] != scan2["root"]
+        warnings = []
+        
+        if different_roots:
+            warnings.append({
+                "type": "different_roots",
+                "message": f"Les deux analyses comparent des racines différentes : {scan1['root']} vs {scan2['root']}"
+            })
+        
         # Calculer les différences
         diff = {
             "scan1": {
@@ -2742,8 +2781,43 @@ def api_compare_scans(scan_id_1: int, scan_id_2: int) -> dict:
                 "bytes_diff": scan2["bytes"] - scan1["bytes"],
                 "files_percent": ((scan2["files"] - scan1["files"]) / scan1["files"] * 100) if scan1["files"] > 0 else 0,
                 "bytes_percent": ((scan2["bytes"] - scan1["bytes"]) / scan1["bytes"] * 100) if scan1["bytes"] > 0 else 0
-            }
+            },
+            "warnings": warnings
         }
+        
+        # Si même racine, calculer top folders ajoutés et grossis
+        if not different_roots:
+            # Dossiers ajoutés (présents dans scan2 mais pas scan1)
+            added_folders = db.execute("""
+                SELECT e2.name, e2.size
+                FROM entries e2
+                WHERE e2.sid=? AND e2.fl & 2 = 2
+                AND NOT EXISTS (
+                    SELECT 1 FROM entries e1 
+                    WHERE e1.sid=? AND e1.name=e2.name AND e1.parent=e2.parent
+                )
+                ORDER BY e2.size DESC
+                LIMIT 10
+            """, (scan_id_2, scan_id_1)).fetchall()
+            
+            # Dossiers avec croissance significative
+            grown_folders = db.execute("""
+                SELECT e1.name, e1.size as old_size, e2.size as new_size,
+                       (e2.size - e1.size) as growth
+                FROM entries e1
+                JOIN entries e2 ON e1.name=e2.name AND e1.parent=e2.parent
+                WHERE e1.sid=? AND e2.sid=?
+                AND e1.fl & 2 = 2 AND e2.fl & 2 = 2
+                AND e2.size > e1.size
+                ORDER BY growth DESC
+                LIMIT 10
+            """, (scan_id_1, scan_id_2)).fetchall()
+            
+            diff["top_folders"] = {
+                "added": [{"name": f[0], "size": f[1]} for f in added_folders],
+                "grown": [{"name": f[0], "old_size": f[1], "new_size": f[2], "growth": f[3]} 
+                         for f in grown_folders]
+            }
         
         return diff
 
