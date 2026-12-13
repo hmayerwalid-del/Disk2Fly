@@ -385,7 +385,7 @@ def parse_sid(value) -> int:
 
 def delete_scan_rows(db: sqlite3.Connection, sid: int) -> None:
     db.execute("BEGIN IMMEDIATE")
-    for table, col in (("entries", "sid"), ("pending", "sid"), ("baseline", "sid"), ("baseline_info", "sid"), ("scans", "id")):
+    for table, col in (("entries", "sid"), ("pending", "sid"), ("baseline", "sid"), ("baseline_info", "sid"), ("scan_checkpoints", "sid"), ("scans", "id")):
         db.execute(f"DELETE FROM {table} WHERE {col}=?", (sid,))
     db.execute("COMMIT")
     with DIR_LOCK:
@@ -838,10 +838,13 @@ def carry_baseline(db, sid: int, root: str) -> None:
 
 
 def prune(db, sid: int, root: str) -> None:
-    """Conserve une seule analyse par racine : la base ne grossit pas à chaque scan."""
+    """Conserve une seule analyse non épinglée par racine : la base ne grossit pas à chaque scan."""
     with JOBS_LOCK:
         busy = set(JOBS)
-    for (old,) in db.execute("SELECT id FROM scans WHERE root=? AND id!=? AND status!='running'", (root, sid)).fetchall():
+    for (old,) in db.execute(
+        "SELECT id FROM scans WHERE root=? AND id!=? AND status!='running' AND COALESCE(pinned, 0)=0",
+        (root, sid),
+    ).fetchall():
         if old not in busy:
             delete_scan_rows(db, old)
 
@@ -2172,10 +2175,15 @@ def check_exists(paths: list) -> dict[str, bool]:
     return out
 
 
-def delete_scans(sid_value, completed: bool) -> dict:
+def delete_scans(sid_value, completed: bool, exclude_pinned: bool = True) -> dict:
+    skipped_pinned = 0
     with closing(connect()) as db:
         if completed:
-            ids = [r[0] for r in db.execute("SELECT id FROM scans WHERE status='done'")]
+            if exclude_pinned:
+                ids = [r[0] for r in db.execute("SELECT id FROM scans WHERE status='done' AND COALESCE(pinned,0)=0")]
+                skipped_pinned = db.execute("SELECT COUNT(*) FROM scans WHERE status='done' AND COALESCE(pinned,0)=1").fetchone()[0]
+            else:
+                ids = [r[0] for r in db.execute("SELECT id FROM scans WHERE status='done'")]
         elif sid_value:
             sid = parse_sid(sid_value)
             if not db.execute("SELECT 1 FROM scans WHERE id=?", (sid,)).fetchone():
@@ -2198,7 +2206,7 @@ def delete_scans(sid_value, completed: bool) -> dict:
         for i in ids:
             delete_scan_rows(db, i)
         shrink(db)
-    return {"ok": True, "deleted": len(ids), "ids": [str(i) for i in ids]}
+    return {"ok": True, "deleted": len(ids), "skipped_pinned": skipped_pinned, "ids": [str(i) for i in ids]}
 
 
 # ───────────────────────── HISTORY TRACKER ─────────────────────────
@@ -2397,44 +2405,283 @@ def api_interrupted_scans() -> dict:
 
 def api_resume_checkpoint(data: dict) -> dict:
     """Reprend un scan interrompu depuis son dernier checkpoint."""
-    scan_id = data.get("scan_id", "")
-    if not scan_id:
+    raw = data.get("scan_id") or data.get("sid")
+    if not raw:
         raise ApiError(400, "scan_id requis")
-    
-    # TODO: Implémenter la logique de reprise
-    return {"ok": True, "message": "Reprise non implémentée"}
+    sid = None
+    try:
+        sid = int(str(raw))
+    except (TypeError, ValueError):
+        with closing(connect()) as db:
+            row = db.execute("SELECT sid FROM scan_checkpoints WHERE scan_id=? ORDER BY id DESC LIMIT 1", (str(raw),)).fetchone()
+            if row:
+                sid = row[0]
+    if not sid:
+        raise ApiError(404, "Analyse introuvable")
+    job = resume_scan(sid)
+    return {"ok": True, "job": job}
 
 
 def api_ignore_checkpoint(data: dict) -> dict:
     """Ignore un checkpoint et marque le scan comme abandonné."""
-    scan_id = data.get("scan_id", "")
-    if not scan_id:
+    raw = data.get("scan_id") or data.get("sid")
+    if not raw:
         raise ApiError(400, "scan_id requis")
-    
+    sid = None
+    try:
+        sid = int(str(raw))
+    except (TypeError, ValueError):
+        with closing(connect()) as db:
+            row = db.execute("SELECT sid FROM scan_checkpoints WHERE scan_id=? ORDER BY id DESC LIMIT 1", (str(raw),)).fetchone()
+            if row:
+                sid = row[0]
+    if not sid:
+        raise ApiError(404, "Analyse introuvable")
     with closing(connect()) as db:
-        db.execute("UPDATE scans SET status='abandoned' WHERE scan_id=?", (scan_id,))
+        n = db.execute("UPDATE scans SET status='abandoned', updated=? WHERE id=?", (now(), sid)).rowcount
+        if not n:
+            raise ApiError(404, "Analyse introuvable")
+        db.execute("DELETE FROM scan_checkpoints WHERE sid=?", (sid,))
         db.commit()
-    
     return {"ok": True}
+
+
+def api_disks() -> dict:
+    """Retourne les lecteurs locaux disponibles avec leur espace utilisé/libre."""
+    disks = []
+    if os.name == "nt":
+        import ctypes
+        import string
+        bitmask = ctypes.windll.kernel32.GetLogicalDrives()
+        GetVolumeInformationW = ctypes.windll.kernel32.GetVolumeInformationW
+        for letter in string.ascii_uppercase:
+            if bitmask & 1:
+                drive_path = f"{letter}:\\"
+                vol_name = ""
+                fs_name = ""
+                try:
+                    vol_buf = ctypes.create_unicode_buffer(261)
+                    fs_buf = ctypes.create_unicode_buffer(261)
+                    ok = GetVolumeInformationW(
+                        ctypes.c_wchar_p(drive_path), vol_buf, 261, None, None, None, fs_buf, 261
+                    )
+                    if ok:
+                        vol_name = vol_buf.value
+                        fs_name = fs_buf.value
+                except Exception:
+                    pass
+                total = used = free = 0
+                pct = 0.0
+                try:
+                    usage = shutil.disk_usage(drive_path)
+                    total, used, free = usage.total, usage.used, usage.free
+                    pct = round(used / total * 100, 1) if total > 0 else 0.0
+                except OSError:
+                    pass
+                disks.append({
+                    "path": drive_path,
+                    "letter": f"{letter}:",
+                    "label": letter,
+                    "name": vol_name or "Disque local",
+                    "fstype": fs_name or "—",
+                    "total": total,
+                    "used": used,
+                    "free": free,
+                    "percent": pct,
+                })
+            bitmask >>= 1
+    else:
+        total = used = free = 0
+        pct = 0.0
+        try:
+            usage = shutil.disk_usage("/")
+            total, used, free = usage.total, usage.used, usage.free
+            pct = round(used / total * 100, 1) if total > 0 else 0.0
+        except OSError:
+            pass
+        disks.append({
+            "path": "/",
+            "letter": "/",
+            "label": "Root",
+            "name": "Système",
+            "fstype": "—",
+            "total": total,
+            "used": used,
+            "free": free,
+            "percent": pct,
+        })
+    return {"disks": disks}
+
+
+def api_pick_folder(initial_dir: str = "") -> dict:
+    """Ouvre un sélecteur de dossier natif côté serveur si disponible."""
+    try:
+        import tkinter as tk
+        from tkinter import filedialog
+    except Exception:
+        return {"unavailable": True}
+    root_win = None
+    try:
+        root_win = tk.Tk()
+        root_win.withdraw()
+        try:
+            root_win.attributes("-topmost", True)
+        except Exception:
+            pass
+        kwargs = {"title": "Disk2Fly — Choisir un dossier à analyser"}
+        if initial_dir and os.path.isdir(initial_dir):
+            kwargs["initialdir"] = initial_dir
+        chosen = filedialog.askdirectory(**kwargs)
+        if not chosen:
+            return {"cancelled": True}
+        return {"path": os.path.normpath(chosen)}
+    except Exception:
+        return {"unavailable": True}
+    finally:
+        if root_win is not None:
+            try:
+                root_win.destroy()
+            except Exception:
+                pass
+
+
+def api_heatmap(data: dict) -> dict:
+    """Statistiques d'ancienneté et enfants pondérés par âge pour la vue Heatmap."""
+    sid = parse_sid(data.get("scan_id"))
+    min_age = to_int(data.get("min_age"), 0, 0, 36500)
+    min_size = to_int(data.get("min_size"), 0, 0, 1 << 62)
+    hide = bool(data.get("hide_system"))
+    limit = to_int(data.get("limit"), 120, 1, 500)
+    now_ts = int(time.time())
+    cutoff_age = now_ts - min_age * 86400 if min_age > 0 else None
+
+    with closing(connect()) as db:
+        scan = db.execute("SELECT root,status FROM scans WHERE id=?", (sid,)).fetchone()
+        if not scan:
+            raise ApiError(404, "Analyse introuvable")
+        top = db.execute("SELECT id FROM entries WHERE sid=? AND parent IS NULL", (sid,)).fetchone()
+        if not top:
+            return {"id": None, "trail": [], "categories": [], "total": {"count": 0, "size": 0}, "rows": [], "self_size": 0}
+        pid = to_int(data.get("id"), top[0], 0, 1 << 62) if data.get("id") is not None else top[0]
+        me = db.execute("SELECT fl,size FROM entries WHERE sid=? AND id=?", (sid, pid)).fetchone()
+        if not me or not me[0] & FL_DIR:
+            raise ApiError(404, "Dossier introuvable : actualisez l’analyse.")
+        trail, cur = [], pid
+        while cur is not None and len(trail) < 1000:
+            row = db.execute("SELECT parent,name FROM entries WHERE sid=? AND id=?", (sid, cur)).fetchone()
+            if not row:
+                raise ApiError(404, "Dossier introuvable : actualisez l’analyse.")
+            trail.append({"id": cur, "name": row[1]})
+            cur = row[0]
+        trail.reverse()
+
+        fconds = ["sid=?", "parent IS NOT NULL", "fl&2=0", "size>0"]
+        fparams: list = [sid]
+        if hide:
+            fconds.append("fl&1=0")
+        if min_size > 0:
+            fconds.append("size>=?")
+            fparams.append(min_size)
+        if cutoff_age is not None:
+            fconds.append("mt IS NOT NULL AND mt>0 AND mt<=?")
+            fparams.append(cutoff_age)
+        fwhere = " AND ".join(fconds)
+
+        t30 = now_ts - 30 * 86400
+        t180 = now_ts - 180 * 86400
+        t365 = now_ts - 365 * 86400
+        t730 = now_ts - 730 * 86400
+        row = db.execute(
+            f"SELECT COUNT(*), COALESCE(SUM(size),0),"
+            f"SUM(CASE WHEN COALESCE(mt,{now_ts})>? THEN 1 ELSE 0 END), COALESCE(SUM(CASE WHEN COALESCE(mt,{now_ts})>? THEN size ELSE 0 END),0),"
+            f"SUM(CASE WHEN mt<=? AND mt>? THEN 1 ELSE 0 END), COALESCE(SUM(CASE WHEN mt<=? AND mt>? THEN size ELSE 0 END),0),"
+            f"SUM(CASE WHEN mt<=? AND mt>? THEN 1 ELSE 0 END), COALESCE(SUM(CASE WHEN mt<=? AND mt>? THEN size ELSE 0 END),0),"
+            f"SUM(CASE WHEN mt<=? AND mt>? THEN 1 ELSE 0 END), COALESCE(SUM(CASE WHEN mt<=? AND mt>? THEN size ELSE 0 END),0),"
+            f"SUM(CASE WHEN mt IS NOT NULL AND mt<=? THEN 1 ELSE 0 END), COALESCE(SUM(CASE WHEN mt IS NOT NULL AND mt<=? THEN size ELSE 0 END),0) "
+            f"FROM entries WHERE {fwhere}",
+            (t30, t30, t30, t180, t30, t180, t180, t365, t180, t365, t365, t730, t365, t730, t730, t730, *fparams),
+        ).fetchone()
+
+        categories = [
+            {"key": "recent", "label": "< 1 mois", "color": "#2f9d6a", "count": row[2] or 0, "size": row[3] or 0},
+            {"key": "moderate", "label": "1 – 6 mois", "color": "#c5a017", "count": row[4] or 0, "size": row[5] or 0},
+            {"key": "old", "label": "6 – 12 mois", "color": "#d9731f", "count": row[6] or 0, "size": row[7] or 0},
+            {"key": "very_old", "label": "1 – 2 ans", "color": "#d14949", "count": row[8] or 0, "size": row[9] or 0},
+            {"key": "ancient", "label": "> 2 ans", "color": "#8b2252", "count": row[10] or 0, "size": row[11] or 0},
+        ]
+
+        ccond = " AND fl&1=0" if hide else ""
+        children = db.execute(
+            f"SELECT id,name,fl,size,mt FROM entries WHERE sid=? AND parent=? AND size>0{ccond} ORDER BY size DESC, id LIMIT ?",
+            (sid, pid, limit),
+        ).fetchall()
+
+        out_rows = []
+        for cid, cname, cfl, csize, cmt in children:
+            is_dir = bool(cfl & FL_DIR)
+            if is_dir:
+                sub = db.execute(
+                    f"""WITH RECURSIVE sub(id) AS (
+                          SELECT ? UNION ALL
+                          SELECT e.id FROM entries e JOIN sub ON e.parent=sub.id WHERE e.sid=?
+                        )
+                        SELECT COALESCE(SUM(CASE WHEN e.mt IS NOT NULL AND e.mt>0 THEN (? - e.mt)/86400.0 * e.size ELSE 0 END), 0),
+                               COALESCE(SUM(CASE WHEN e.mt IS NOT NULL AND e.mt>0 THEN e.size ELSE 0 END), 0),
+                               COUNT(*),
+                               COALESCE(SUM(e.size), 0)
+                        FROM entries e WHERE e.sid=? AND e.id IN (SELECT id FROM sub) AND e.fl&2=0 AND e.size>0
+                        {"AND e.fl&1=0" if hide else ""}
+                        {"AND e.size>=?" if min_size > 0 else ""}
+                        {"AND e.mt IS NOT NULL AND e.mt>0 AND e.mt<=?" if cutoff_age is not None else ""}""",
+                    tuple(x for x in (cid, sid, now_ts, sid, min_size if min_size > 0 else None, cutoff_age) if x is not None),
+                ).fetchone()
+                matched_size = sub[3] or 0
+                if (min_size > 0 or cutoff_age is not None) and matched_size == 0:
+                    continue
+                age_days = round((sub[0] / sub[1])) if sub[1] > 0 else 0
+                eff_size = matched_size if (min_size > 0 or cutoff_age is not None) else csize
+            else:
+                if min_size > 0 and csize < min_size:
+                    continue
+                age_days = max(0, round((now_ts - cmt) / 86400)) if cmt and cmt > 0 else 0
+                if cutoff_age is not None and (not cmt or cmt > cutoff_age):
+                    continue
+                eff_size = csize
+            out_rows.append({
+                "id": cid,
+                "name": cname,
+                "kind": "Dossier" if is_dir else "Fichier",
+                "size": eff_size,
+                "modified": fmt_ts(cmt),
+                "age_days": age_days,
+            })
+        out_rows.sort(key=lambda r: (-r["size"], r["id"]))
+        return {
+            "id": pid,
+            "path": path_of(db, sid, pid),
+            "trail": trail,
+            "status": scan["status"],
+            "self_size": sum(r["size"] for r in out_rows),
+            "total": {"count": row[0] or 0, "size": row[1] or 0},
+            "categories": categories,
+            "rows": out_rows,
+        }
 
 
 def api_export_scan(scan_id: int) -> dict:
     """Exporte un scan en format CSV/JSON."""
     with closing(connect()) as db:
-        # Récupérer les métadonnées du scan
         scan = db.execute("SELECT * FROM scans WHERE id=?", (scan_id,)).fetchone()
         if not scan:
             raise ApiError(404, "Scan introuvable")
-        
-        # Récupérer les entrées (top 1000 pour limiter la taille)
+        paths = dir_paths(db, scan_id)
         entries = db.execute("""
-            SELECT name, size, fl, mt, ct 
-            FROM entries 
-            WHERE sid=? 
-            ORDER BY size DESC 
-            LIMIT 1000
+            SELECT name, size, fl, mt, ct, parent
+            FROM entries
+            WHERE sid=? AND parent IS NOT NULL
+            ORDER BY size DESC
+            LIMIT 25000
         """, (scan_id,)).fetchall()
-        
         return {
             "scan": {
                 "id": scan["id"],
@@ -2443,18 +2690,20 @@ def api_export_scan(scan_id: int) -> dict:
                 "files": scan["files"],
                 "folders": scan["folders"],
                 "bytes": scan["bytes"],
-                "status": scan["status"]
+                "status": scan["status"],
             },
             "entries": [
                 {
                     "name": e[0],
+                    "path": join_path(paths.get(e[5], scan["root"]), e[0]),
                     "size": e[1],
                     "is_dir": bool(e[2] & 2),
+                    "owner": "Système" if e[2] & 1 else "Utilisateur",
                     "modified": fmt_ts(e[3]),
-                    "created": fmt_ts(e[4])
+                    "created": fmt_ts(e[4]),
                 }
                 for e in entries
-            ]
+            ],
         }
 
 
@@ -2637,7 +2886,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(public(row) if row else {})
         elif route == "/api/scans":
             with closing(connect()) as db:
-                rows = db.execute("SELECT id,root,status,files,folders,bytes,created,updated,mode FROM scans "
+                rows = db.execute("SELECT id,root,status,files,folders,bytes,created,updated,mode,pinned,notes,auto_cleanup_date FROM scans "
                                   "ORDER BY created DESC LIMIT 100").fetchall()
             self.send_json([public(r) for r in rows])
         elif route.startswith("/api/job/"):
@@ -2654,23 +2903,7 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 self.send_json({"error": "Fichier de traductions introuvable"}, 404)
         elif route == "/api/disks":
-            # Return available disks (stub implementation)
-            try:
-                import string
-                import platform
-                if platform.system() == "Windows":
-                    import ctypes
-                    drives = []
-                    bitmask = ctypes.windll.kernel32.GetLogicalDrives()
-                    for letter in string.ascii_uppercase:
-                        if bitmask & 1:
-                            drives.append({"path": f"{letter}:\\", "label": letter})
-                        bitmask >>= 1
-                    self.send_json({"disks": drives})
-                else:
-                    self.send_json({"disks": [{"path": "/", "label": "Root"}]})
-            except Exception:
-                self.send_json({"disks": []})
+            self.send_json(api_disks())
         elif route == "/api/operations/log":
             # Return operations log (stub implementation)
             self.send_json({"operations": [], "read_only": True})
@@ -2756,23 +2989,11 @@ class Handler(BaseHTTPRequestHandler):
         elif route == "/api/scan/ignore_checkpoint":
             self.send_json(api_ignore_checkpoint(data))
         elif route == "/api/disks":
-            # Return available disks (POST route)
-            try:
-                import string
-                import platform
-                if platform.system() == "Windows":
-                    import ctypes
-                    drives = []
-                    bitmask = ctypes.windll.kernel32.GetLogicalDrives()
-                    for letter in string.ascii_uppercase:
-                        if bitmask & 1:
-                            drives.append({"path": f"{letter}:\\", "label": letter})
-                        bitmask >>= 1
-                    self.send_json({"disks": drives})
-                else:
-                    self.send_json({"disks": [{"path": "/", "label": "Root"}]})
-            except Exception:
-                self.send_json({"disks": []})
+            self.send_json(api_disks())
+        elif route == "/api/pick_folder":
+            self.send_json(api_pick_folder(str(data.get("initial_dir") or "")))
+        elif route == "/api/heatmap":
+            self.send_json(api_heatmap(data))
         elif route == "/api/operations/log":
             # Return operations log (POST route)
             self.send_json({"operations": [], "read_only": True})
@@ -2818,8 +3039,13 @@ class Handler(BaseHTTPRequestHandler):
             scan_id = parse_sid(data.get("scan_id") or data.get("scanId"))
             pinned = bool(data.get("pinned", True))
             with closing(connect()) as db:
-                db.execute("UPDATE scans SET pinned=?, auto_cleanup_date=NULL WHERE id=?", (1 if pinned else 0, scan_id))
-            self.send_json({"success": True, "pinned": pinned, "message": "Scan épinglé" if pinned else "Scan désépinglé"})
+                n = db.execute(
+                    "UPDATE scans SET pinned=?, auto_cleanup_date=? WHERE id=?",
+                    (1 if pinned else 0, None if pinned else auto_cleanup_date(), scan_id),
+                ).rowcount
+                if not n:
+                    raise ApiError(404, "Analyse introuvable")
+            self.send_json({"success": True, "ok": True, "pinned": pinned, "message": "Scan épinglé" if pinned else "Scan désépinglé"})
         elif route == "/api/scan/notes":
             # Ajouter/modifier des notes sur un scan
             scan_id = parse_sid(data.get("scan_id") or data.get("scanId"))

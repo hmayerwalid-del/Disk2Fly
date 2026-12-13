@@ -1,53 +1,56 @@
 /**
- * Disk2Fly - Liste personnalisée des analyses enregistrées
- * Remplace le <select> par une liste interactive avec boutons de suppression
+ * Disk2Fly - Liste des analyses enregistrées
+ * Affichée directement dans #m-saved (1 clic), avec chargement réel,
+ * épinglage persistant, comparaison, export CSV complet et nettoyage sûr.
  */
-
-(function() {
+(function () {
   'use strict';
 
-  // Configuration
   const CONFIG = {
-    showDetailedInfo: false, // Basculer entre infos basiques et complètes
-    confirmDelete: true,     // Demander confirmation avant suppression
+    showDetailedInfo: false,
+    confirmDelete: true,
   };
 
-  // État
-  let isOpen = false;
   let scans = [];
   let currentScanId = null;
+  let compareMode = false;
+  let compareSelection = [];
 
-  // Helpers
   const $ = (sel, ctx = document) => ctx.querySelector(sel);
   const $$ = (sel, ctx = document) => [...ctx.querySelectorAll(sel)];
+  const esc = (s) =>
+    String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   function formatSize(bytes) {
-    if (!bytes || bytes === 0) return '0 o';
+    const n = Number(bytes) || 0;
+    if (n === 0) return '0 o';
     const k = 1024;
     const sizes = ['o', 'Ko', 'Mo', 'Go', 'To'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i];
+    const i = Math.min(sizes.length - 1, Math.floor(Math.log(Math.abs(n)) / Math.log(k)));
+    return (n / Math.pow(k, i)).toLocaleString('fr-FR', { maximumFractionDigits: 2 }) + ' ' + sizes[i];
   }
 
   function formatDate(dateStr) {
-    if (!dateStr) return '';
+    if (!dateStr) return '—';
     const date = new Date(dateStr);
+    if (Number.isNaN(date.getTime())) return String(dateStr);
     const now = new Date();
     const diffDays = Math.floor((now - date) / (1000 * 60 * 60 * 24));
-    
-    if (diffDays === 0) return 'Aujourd\'hui';
-    if (diffDays === 1) return 'Hier';
-    if (diffDays < 7) return `Il y a ${diffDays} jours`;
-    if (diffDays < 30) return `Il y a ${Math.floor(diffDays / 7)} semaines`;
-    
+    if (diffDays === 0) return "Aujourd'hui · " + date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    if (diffDays === 1) return 'Hier · ' + date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    if (diffDays > 1 && diffDays < 7) return `Il y a ${diffDays} j`;
     return date.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
   }
 
   function nf(n) {
-    return (n || 0).toLocaleString('fr-FR');
+    return (Number(n) || 0).toLocaleString('fr-FR');
   }
 
-  function toast(message, options = {}) {
+  function showMsg(message) {
+    if (typeof window.toast === 'function') {
+      window.toast(message);
+      return;
+    }
     let toastEl = $('.toast');
     if (!toastEl) {
       toastEl = document.createElement('div');
@@ -55,905 +58,567 @@
       toastEl.setAttribute('role', 'status');
       document.body.appendChild(toastEl);
     }
-    
     toastEl.textContent = message;
     toastEl.hidden = false;
-    
-    clearTimeout(window.toastTimer);
-    window.toastTimer = setTimeout(() => {
+    clearTimeout(window.__savedToastT);
+    window.__savedToastT = setTimeout(() => {
       toastEl.hidden = true;
-    }, options.duration || 2500);
+    }, 2800);
   }
 
-  // Créer le HTML du composant
+  function confirmDialog({ title, message, confirmLabel = 'Supprimer', danger = true }) {
+    return new Promise((resolve) => {
+      const prev = document.activeElement;
+      const modal = document.createElement('div');
+      modal.className = 'modal show';
+      modal.setAttribute('role', 'dialog');
+      modal.setAttribute('aria-modal', 'true');
+      modal.innerHTML = `
+        <div class="dialog" style="max-width:460px">
+          <h3>${esc(title)}</h3>
+          <p style="margin:8px 0 16px;white-space:pre-line">${esc(message)}</p>
+          <div class="dialog-actions">
+            <button type="button" class="btn" data-act="cancel">Annuler</button>
+            <button type="button" class="btn ${danger ? 'btn-danger' : 'btn-primary'}" data-act="ok">${esc(confirmLabel)}</button>
+          </div>
+        </div>`;
+      const done = (val) => {
+        document.removeEventListener('keydown', onKey, true);
+        modal.remove();
+        prev?.focus?.();
+        resolve(val);
+      };
+      const onKey = (e) => {
+        if (e.key === 'Escape') {
+          e.stopPropagation();
+          done(false);
+        }
+      };
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal || e.target.closest('[data-act="cancel"]')) done(false);
+        else if (e.target.closest('[data-act="ok"]')) done(true);
+      });
+      document.addEventListener('keydown', onKey, true);
+      document.body.appendChild(modal);
+      modal.querySelector('[data-act="cancel"]').focus();
+    });
+  }
+
   function createSavedScansList() {
     const menuContainer = $('.menu#m-saved');
-    if (!menuContainer) {
-      console.warn('[SavedScansList] Menu #m-saved introuvable');
-      return;
-    }
+    if (!menuContainer) return;
 
-    // Remplacer le contenu du menu
     menuContainer.innerHTML = `
       <div class="saved-scans-list">
-        <div class="saved-scans-trigger">
-          <span class="saved-scans-label">Analyses enregistrées...</span>
-          <svg class="saved-scans-arrow"><use href="#i-down"/></svg>
+        <div class="saved-scans-header">
+          <span class="saved-scans-count">0 analyse</span>
+          <div class="saved-scans-hacts">
+            <button type="button" class="btn btn-icon btn-sm saved-scans-refresh" title="Rafraîchir la liste" aria-label="Rafraîchir la liste">
+              <svg aria-hidden="true"><use href="#i-refresh"/></svg>
+            </button>
+            <button type="button" class="btn btn-icon btn-sm saved-scans-toggle-detail" title="Basculer niveau de détail" aria-label="Basculer niveau de détail" aria-pressed="false">
+              <svg aria-hidden="true"><use href="#i-info"/></svg>
+            </button>
+          </div>
         </div>
-        <div class="saved-scans-dropdown" hidden>
-          <div class="saved-scans-header">
-            <span class="saved-scans-count">0 analyse</span>
-            <button class="saved-scans-toggle-detail" title="Basculer niveau de détail">
-              <svg><use href="#i-info"/></svg>
-            </button>
+        <div class="saved-scans-items">
+          <div class="saved-scans-empty">
+            <svg aria-hidden="true"><use href="#i-inbox"/></svg>
+            <p>Aucune analyse enregistrée</p>
           </div>
-          <div class="saved-scans-items">
-            <div class="saved-scans-empty">
-              <svg><use href="#i-inbox"/></svg>
-              <p>Aucune analyse enregistrée</p>
-            </div>
-          </div>
-          <div class="saved-scans-footer">
-            <button class="btn btn-sm saved-scans-clean" title="Supprimer toutes les analyses terminées">
-              🧹 Nettoyer
-            </button>
-          </div>
+        </div>
+        <div class="saved-scans-footer">
+          <button type="button" class="btn btn-sm saved-scans-clean" title="Supprimer les analyses terminées non épinglées">
+            <svg aria-hidden="true"><use href="#i-broom"/></svg>Nettoyer terminés (non épinglés)
+          </button>
         </div>
       </div>
     `;
 
-    // Ajouter les styles
     addStyles();
-
-    // Attacher les événements
     attachEvents();
-
-    // Charger les analyses
     loadScans();
-
-    console.log('✓ Liste personnalisée des analyses enregistrées initialisée');
   }
 
-  // Styles CSS pour le composant
   function addStyles() {
     if ($('#saved-scans-styles')) return;
-
     const style = document.createElement('style');
     style.id = 'saved-scans-styles';
     style.textContent = `
-      .saved-scans-list {
-        position: relative;
-        width: 100%;
-      }
-
-      .saved-scans-trigger {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-        padding: 10px 14px;
-        background: var(--p0);
-        border: 1px solid var(--p2);
-        border-radius: 10px;
-        cursor: pointer;
-        transition: all 0.2s ease;
-        user-select: none;
-      }
-
-      .saved-scans-trigger:hover {
-        background: white;
-        border-color: var(--v1);
-      }
-
-      .saved-scans-trigger.open {
-        border-bottom-left-radius: 0;
-        border-bottom-right-radius: 0;
-        border-bottom-color: transparent;
-        background: white;
-      }
-
-      .saved-scans-label {
-        flex: 1;
-        font-size: 13px;
-        color: var(--text);
-      }
-
-      .saved-scans-arrow {
-        width: 14px;
-        height: 14px;
-        transition: transform 0.2s ease;
-        color: var(--muted);
-      }
-
-      .saved-scans-trigger.open .saved-scans-arrow {
-        transform: rotate(180deg);
-      }
-
-      .saved-scans-dropdown {
-        position: absolute;
-        top: 100%;
-        left: 0;
-        right: 0;
-        background: white;
-        border: 1px solid var(--v1);
-        border-top: none;
-        border-bottom-left-radius: 10px;
-        border-bottom-right-radius: 10px;
-        box-shadow: 0 4px 12px rgba(43, 33, 143, 0.15);
-        z-index: 100;
-        max-height: 400px;
-        overflow: hidden;
-        display: flex;
-        flex-direction: column;
-      }
-
-      .saved-scans-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 8px 14px;
-        border-bottom: 1px solid var(--p1);
-        background: var(--p0);
-      }
-
-      .saved-scans-count {
-        font-size: 12px;
-        font-weight: 600;
-        color: var(--muted);
-        text-transform: uppercase;
-        letter-spacing: 0.5px;
-      }
-
-      .saved-scans-toggle-detail {
-        padding: 4px;
-        background: none;
-        border: none;
-        cursor: pointer;
-        color: var(--muted);
-        transition: color 0.2s ease;
-      }
-
-      .saved-scans-toggle-detail:hover {
-        color: var(--v1);
-      }
-
-      .saved-scans-toggle-detail svg {
-        width: 16px;
-        height: 16px;
-      }
-
-      .saved-scans-items {
-        flex: 1;
-        overflow-y: auto;
-        max-height: 300px;
-      }
-
-      .saved-scans-empty {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
-        padding: 32px 16px;
-        color: var(--muted);
-        text-align: center;
-      }
-
-      .saved-scans-empty svg {
-        width: 32px;
-        height: 32px;
-        opacity: 0.5;
-      }
-
-      .saved-scans-empty p {
-        font-size: 12px;
-      }
-
-      .saved-scan-item {
-        display: flex;
-        align-items: flex-start;
-        gap: 10px;
-        padding: 10px 14px;
-        border-bottom: 1px solid var(--p1);
-        transition: background 0.15s ease;
-        cursor: pointer;
-      }
-
-      .saved-scan-item:hover {
-        background: var(--p0);
-      }
-
-      .saved-scan-item:last-child {
-        border-bottom: none;
-      }
-
-      .saved-scan-item.active {
-        background: var(--p1);
-      }
-
-      .saved-scan-item.pinned {
-        border-left: 3px solid var(--gold);
-      }
-
-      .saved-scan-item.compare-selected {
-        background: var(--p2);
-        border: 2px solid var(--v1);
-      }
-
-      .saved-scan-info {
-        flex: 1;
-        min-width: 0;
-      }
-
-      .saved-scan-path {
-        font-size: 13px;
-        font-weight: 600;
-        color: var(--text);
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        margin-bottom: 2px;
-      }
-
-      .saved-scan-meta {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        font-size: 11px;
-        color: var(--muted);
-      }
-
-      .saved-scan-meta-item {
-        display: flex;
-        align-items: center;
-        gap: 4px;
-      }
-
-      .saved-scan-meta-item svg {
-        width: 12px;
-        height: 12px;
-      }
-
-      .saved-scan-details {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        margin-top: 4px;
-        font-size: 11px;
-      }
-
-      .saved-scan-detail {
-        padding: 2px 6px;
-        background: var(--p1);
-        border-radius: 4px;
-        color: var(--vd1);
-      }
-
-      .saved-scan-status {
-        display: inline-block;
-        padding: 2px 8px;
-        border-radius: 4px;
-        font-size: 10px;
-        font-weight: 600;
-        text-transform: uppercase;
-        letter-spacing: 0.3px;
-      }
-
-      .saved-scan-status.done {
-        background: #d4edda;
-        color: #155724;
-      }
-
-      .saved-scan-status.running {
-        background: #fff3cd;
-        color: #856404;
-      }
-
-      .saved-scan-status.interrupted {
-        background: #f8d7da;
-        color: #721c24;
-      }
-
-      .saved-scan-actions {
-        display: flex;
-        gap: 4px;
-      }
-
-      .saved-scan-pin,
-      .saved-scan-compare,
-      .saved-scan-export,
-      .saved-scan-share,
-      .saved-scan-delete {
-        padding: 6px;
-        background: none;
-        border: none;
-        cursor: pointer;
-        color: var(--muted);
-        transition: all 0.2s ease;
-        border-radius: 6px;
-      }
-
-      .saved-scan-pin:hover {
-        background: var(--gold);
-        color: white;
-      }
-
-      .saved-scan-compare:hover {
-        background: var(--v1);
-        color: white;
-      }
-
-      .saved-scan-export:hover {
-        background: var(--ok);
-        color: white;
-      }
-
-      .saved-scan-share:hover {
-        background: var(--v2);
-        color: white;
-      }
-
-      .saved-scan-delete:hover {
-        padding: 6px;
-        background: none;
-        border: none;
-        cursor: pointer;
-        color: var(--muted);
-        transition: all 0.2s ease;
-        border-radius: 6px;
-      }
-
-      .saved-scan-delete:hover {
-        background: var(--bad);
-        color: white;
-      }
-
-      .saved-scan-pin svg,
-      .saved-scan-compare svg,
-      .saved-scan-export svg,
-      .saved-scan-share svg,
-      .saved-scan-delete svg {
-        width: 16px;
-        height: 16px;
-      }
-
-      .saved-scan-pinned {
-        font-size: 10px;
-        margin-left: 4px;
-      }
-
-      .saved-scans-footer {
-        padding: 8px 14px;
-        border-top: 1px solid var(--p1);
-        background: var(--p0);
-      }
-
-      .saved-scans-clean {
-        width: 100%;
-        height: 28px;
-        font-size: 12px;
-        font-weight: 600;
-      }
-
-      /* Animation d'entrée */
-      @keyframes slideDown {
-        from {
-          opacity: 0;
-          transform: translateY(-10px);
-        }
-        to {
-          opacity: 1;
-          transform: translateY(0);
-        }
-      }
-
-      .saved-scans-dropdown:not([hidden]) {
-        animation: slideDown 0.2s ease;
-      }
+      .menu#m-saved{width:min(460px,94vw);padding:0;overflow:hidden}
+      .saved-scans-list{display:flex;flex-direction:column;width:100%}
+      .saved-scans-header{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border-bottom:1px solid var(--p1);background:var(--p0)}
+      .saved-scans-count{font:800 10.5px var(--font);color:var(--v3);text-transform:uppercase;letter-spacing:.6px}
+      .saved-scans-hacts{display:flex;gap:6px;align-items:center}
+      .saved-scans-toggle-detail[aria-pressed="true"]{background:var(--p1);box-shadow:inset 0 0 0 1px var(--v1)}
+      .saved-scans-items{max-height:360px;overflow-y:auto;background:#fff}
+      .saved-scans-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:28px 16px;color:var(--muted);text-align:center}
+      .saved-scans-empty svg{width:28px;height:28px;opacity:.6}
+      .saved-scans-empty p{font-size:12px}
+      .saved-scan-item{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--p1);transition:background .15s;cursor:pointer}
+      .saved-scan-item:hover{background:var(--p0)}
+      .saved-scan-item:last-child{border-bottom:none}
+      .saved-scan-item.active{background:#e9e6ff;box-shadow:inset 3px 0 0 var(--v1)}
+      .saved-scan-item.pinned{box-shadow:inset 3px 0 0 var(--gold-d)}
+      .saved-scan-item.active.pinned{box-shadow:inset 3px 0 0 var(--v1),inset 6px 0 0 var(--gold-d)}
+      .saved-scan-item.compare-selected{background:#e2dffb;outline:2px solid var(--v1);outline-offset:-2px}
+      .saved-scan-info{flex:1;min-width:0}
+      .saved-scan-path{font-size:12.5px;font-weight:700;color:var(--vd2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:3px;font-family:"DejaVu Sans Mono",ui-monospace,monospace}
+      .saved-scan-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11px;color:var(--muted)}
+      .saved-scan-meta-item{display:inline-flex;align-items:center;gap:4px}
+      .saved-scan-meta-item svg{width:12px;height:12px}
+      .saved-scan-details{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:5px;font-size:10.5px}
+      .saved-scan-detail{padding:2px 7px;background:var(--p0);border:1px solid var(--p1);border-radius:99px;color:var(--vd2);font-weight:600}
+      .saved-scan-status{display:inline-block;padding:1px 7px;border-radius:99px;font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:.3px}
+      .saved-scan-status.done{background:#dcf5e8;color:#14663f}
+      .saved-scan-status.running,.saved-scan-status.queued{background:#fff3cd;color:#856404}
+      .saved-scan-status.paused{background:#e5e2ff;color:var(--vd2)}
+      .saved-scan-status.interrupted,.saved-scan-status.abandoned{background:#fdeaea;color:var(--bad)}
+      .saved-scan-pin-tag{display:inline-flex;align-items:center;gap:3px;padding:1px 6px;border-radius:99px;background:#fff4d4;color:#8a5300;font-size:9.5px;font-weight:800}
+      .saved-scan-actions{flex:none;display:flex;align-items:center;gap:3px}
+      .saved-scan-actions button{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;background:transparent;border:1px solid transparent;border-radius:7px;cursor:pointer;color:var(--muted);transition:background .15s,color .15s}
+      .saved-scan-actions button svg{width:15px;height:15px}
+      .saved-scan-pin.is-pinned{color:#b36b00;background:#fff4d4}
+      .saved-scan-pin:hover{background:var(--gold-l);color:var(--vd3)}
+      .saved-scan-compare:hover{background:var(--p1);color:var(--v2)}
+      .saved-scan-export:hover{background:#dcf5e8;color:var(--ok)}
+      .saved-scan-share:hover{background:var(--p1);color:var(--v1)}
+      .saved-scan-delete:hover{background:#fdeaea;color:var(--bad)}
+      .saved-scans-footer{padding:8px 12px;border-top:1px solid var(--p1);background:var(--p0)}
+      .saved-scans-clean{width:100%}
     `;
-
     document.head.appendChild(style);
   }
 
-  // Attacher les événements
   function attachEvents() {
-    const trigger = $('.saved-scans-trigger');
-    const dropdown = $('.saved-scans-dropdown');
-    const toggleDetail = $('.saved-scans-toggle-detail');
-    const cleanBtn = $('.saved-scans-clean');
+    const menu = $('.menu#m-saved');
+    const toggleDetail = $('.saved-scans-toggle-detail', menu);
+    const refreshBtn = $('.saved-scans-refresh', menu);
+    const cleanBtn = $('.saved-scans-clean', menu);
 
-    if (!trigger || !dropdown) return;
-
-    // Toggle dropdown
-    trigger.addEventListener('click', () => {
-      isOpen = !isOpen;
-      trigger.classList.toggle('open', isOpen);
-      dropdown.hidden = !isOpen;
+    // Empêcher la fermeture du menu sur interaction interne (sauf sélection d'un scan)
+    menu.addEventListener('click', (e) => {
+      if (e.target.closest('button')) e.stopPropagation();
     });
 
-    // Fermer au clic extérieur
-    document.addEventListener('click', (e) => {
-      if (isOpen && !e.target.closest('.saved-scans-list')) {
-        isOpen = false;
-        trigger.classList.remove('open');
-        dropdown.hidden = true;
-      }
-    });
-
-    // Toggle niveau de détail
     if (toggleDetail) {
-      toggleDetail.addEventListener('click', (e) => {
-        e.stopPropagation();
+      toggleDetail.addEventListener('click', () => {
         CONFIG.showDetailedInfo = !CONFIG.showDetailedInfo;
+        toggleDetail.setAttribute('aria-pressed', String(CONFIG.showDetailedInfo));
         renderScans();
-        toast(CONFIG.showDetailedInfo ? '📊 Infos détaillées' : '📋 Infos basiques');
       });
     }
 
-    // Nettoyer
+    if (refreshBtn) {
+      refreshBtn.addEventListener('click', () => loadScans());
+    }
+
     if (cleanBtn) {
-      cleanBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        cleanScans();
-      });
+      cleanBtn.addEventListener('click', () => cleanScans());
     }
   }
 
-  // Charger les analyses
   async function loadScans() {
     try {
       const res = await fetch('/api/scans');
       const data = await res.json();
-      
-      scans = data || [];
+      if (!res.ok) throw new Error(data.error || `Erreur ${res.status}`);
+      scans = Array.isArray(data) ? data : [];
       renderScans();
+      window.dispatchEvent(new CustomEvent('savedScansUpdated', { detail: { scans } }));
+      return scans;
     } catch (err) {
       console.error('[SavedScansList] Erreur chargement:', err);
-      toast('❌ Erreur de chargement');
+      showMsg('❌ Erreur de chargement des analyses');
+      return [];
     }
   }
 
-  // Rendre la liste
   function renderScans() {
     const container = $('.saved-scans-items');
     const count = $('.saved-scans-count');
-    const trigger = $('.saved-scans-trigger');
-    
-    if (!container || !count || !trigger) return;
+    const cleanBtn = $('.saved-scans-clean');
+    if (!container || !count) return;
 
-    // Mettre à jour le compteur
     const totalScans = scans.length;
-    count.textContent = `${totalScans} analyse${totalScans > 1 ? 's' : ''}`;
+    const pinnedCount = scans.filter((s) => s.pinned).length;
+    count.textContent = `${totalScans} analyse${totalScans > 1 ? 's' : ''}${pinnedCount ? ` · ${pinnedCount} épinglée${pinnedCount > 1 ? 's' : ''}` : ''}`;
 
-    // Mettre à jour le label du trigger
-    if (totalScans === 0) {
-      $('.saved-scans-label', trigger).textContent = 'Aucune analyse';
-    } else if (currentScanId) {
-      const current = scans.find(s => s.id === currentScanId);
-      if (current) {
-        $('.saved-scans-label', trigger).textContent = current.root;
-      }
-    } else {
-      $('.saved-scans-label', trigger).textContent = 'Analyses enregistrées...';
+    if (cleanBtn) {
+      const cleanable = scans.filter((s) => s.status === 'done' && !s.pinned).length;
+      cleanBtn.disabled = cleanable === 0;
     }
 
-    // Si vide, afficher le message
     if (totalScans === 0) {
       container.innerHTML = `
         <div class="saved-scans-empty">
-          <svg><use href="#i-inbox"/></svg>
+          <svg aria-hidden="true"><use href="#i-inbox"/></svg>
           <p>Aucune analyse enregistrée</p>
-        </div>
-      `;
+        </div>`;
       return;
     }
 
-    // Rendre les items
-    container.innerHTML = scans.map(scan => renderScanItem(scan)).join('');
+    container.innerHTML = scans.map((scan) => renderScanItem(scan)).join('');
 
-    // Attacher les événements de chaque item
     $$('.saved-scan-item', container).forEach((item, index) => {
       const scan = scans[index];
-      
-      // Clic sur l'item = charger l'analyse
+
       item.addEventListener('click', (e) => {
-        if (e.target.closest('button')) return;
+        if (e.target.closest('.saved-scan-actions button')) return;
         loadScan(scan);
       });
 
-      // Clic sur le bouton delete
-      const deleteBtn = $('.saved-scan-delete', item);
-      if (deleteBtn) {
-        deleteBtn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          deleteScan(scan);
-        });
-      }
-
-      // Clic sur le bouton pin
-      const pinBtn = $('.saved-scan-pin', item);
-      if (pinBtn) {
-        pinBtn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          togglePin(scan);
-        });
-      }
-
-      // Clic sur le bouton compare
-      const compareBtn = $('.saved-scan-compare', item);
-      if (compareBtn) {
-        compareBtn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          startCompare(scan);
-        });
-      }
-
-      // Clic sur le bouton export
-      const exportBtn = $('.saved-scan-export', item);
-      if (exportBtn) {
-        exportBtn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          exportScan(scan);
-        });
-      }
-
-      // Clic sur le bouton share
-      const shareBtn = $('.saved-scan-share', item);
-      if (shareBtn) {
-        shareBtn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          shareScan(scan);
-        });
-      }
+      $('.saved-scan-pin', item)?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        togglePin(scan);
+      });
+      $('.saved-scan-compare', item)?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        startCompare(scan);
+      });
+      $('.saved-scan-export', item)?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        exportScan(scan);
+      });
+      $('.saved-scan-share', item)?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        shareScan(scan);
+      });
+      $('.saved-scan-delete', item)?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        deleteScan(scan);
+      });
     });
   }
 
-  // Rendre un item de scan
   function renderScanItem(scan) {
-    const isActive = scan.id === currentScanId;
+    const isActive = String(scan.id) === String(currentScanId);
+    const isPinned = Boolean(scan.pinned);
     const statusClass = scan.status || 'done';
     const statusLabel = {
-      'done': 'Terminé',
-      'running': 'En cours',
-      'interrupted': 'Interrompu',
-      'paused': 'En pause'
+      done: 'Terminé',
+      running: 'En cours',
+      queued: 'En attente',
+      paused: 'En pause',
+      interrupted: 'Interrompu',
+      abandoned: 'Abandonné',
     }[scan.status] || scan.status;
 
     const basePath = scan.root || '';
-    const pathParts = basePath.split(/[\\/]/);
-    const displayPath = pathParts.length > 3 
-      ? `...${pathParts.slice(-2).join('/')}`
-      : basePath;
+    const isComp = compareMode && compareSelection.some((s) => String(s.id) === String(scan.id));
 
     let detailsHTML = '';
     if (CONFIG.showDetailedInfo) {
       detailsHTML = `
         <div class="saved-scan-details">
-          <span class="saved-scan-detail">${formatSize(scan.bytes || 0)}</span>
-          <span class="saved-scan-detail">${nf(scan.files || 0)} fichiers</span>
-          <span class="saved-scan-detail">${nf(scan.folders || 0)} dossiers</span>
-        </div>
-      `;
+          <span class="saved-scan-detail">${esc(formatSize(scan.bytes || 0))}</span>
+          <span class="saved-scan-detail">${esc(nf(scan.files || 0))} fichiers</span>
+          <span class="saved-scan-detail">${esc(nf(scan.folders || 0))} dossiers</span>
+        </div>`;
     }
 
     return `
-      <div class="saved-scan-item${isActive ? ' active' : ''}${scan.pinned ? ' pinned' : ''}" data-scan-id="${scan.id}">
+      <div class="saved-scan-item${isActive ? ' active' : ''}${isPinned ? ' pinned' : ''}${isComp ? ' compare-selected' : ''}" data-scan-id="${esc(scan.id)}">
         <div class="saved-scan-info">
-          <div class="saved-scan-path" title="${basePath}">
-            ${scan.pinned ? '📌 ' : ''}${displayPath}
-          </div>
+          <div class="saved-scan-path" title="${esc(basePath)}">${esc(basePath)}</div>
           <div class="saved-scan-meta">
             <span class="saved-scan-meta-item">
-              <svg><use href="#i-clock"/></svg>
-              ${formatDate(scan.created || scan.updated)}
+              <svg aria-hidden="true"><use href="#i-clock"/></svg>
+              ${esc(formatDate(scan.created || scan.updated))}
             </span>
-            <span class="saved-scan-status ${statusClass}">${statusLabel}</span>
-            ${scan.pinned ? '<span class="saved-scan-pinned" title="Épinglé - conservation permanente">📌</span>' : ''}
+            <span class="saved-scan-status ${esc(statusClass)}">${esc(statusLabel)}</span>
+            ${isPinned ? '<span class="saved-scan-pin-tag" title="Épinglé : protégé contre le nettoyage automatique">Épinglé</span>' : ''}
           </div>
           ${detailsHTML}
         </div>
         <div class="saved-scan-actions">
-          <button class="saved-scan-pin" title="${scan.pinned ? 'Désépingler' : 'Épingler (conserver indéfiniment)'}" aria-label="${scan.pinned ? 'Désépingler' : 'Épingler'}">
-            <svg><use href="${scan.pinned ? '#i-pin-off' : '#i-pin'}"/></svg>
+          <button type="button" class="saved-scan-pin${isPinned ? ' is-pinned' : ''}" title="${isPinned ? 'Désépingler' : 'Épingler (conserver indéfiniment)'}" aria-label="${isPinned ? 'Désépingler' : 'Épingler'}">
+            <svg aria-hidden="true"><use href="${isPinned ? '#i-pin-off' : '#i-pin'}"/></svg>
           </button>
-          <button class="saved-scan-compare" title="Comparer avec un autre scan" aria-label="Comparer">
-            <svg><use href="#i-git-compare"/></svg>
+          <button type="button" class="saved-scan-compare" title="Comparer avec un autre scan" aria-label="Comparer">
+            <svg aria-hidden="true"><use href="#i-git-compare"/></svg>
           </button>
-          <button class="saved-scan-export" title="Exporter en CSV" aria-label="Exporter">
-            <svg><use href="#i-download"/></svg>
+          <button type="button" class="saved-scan-export" title="Exporter en CSV" aria-label="Exporter">
+            <svg aria-hidden="true"><use href="#i-download"/></svg>
           </button>
-          <button class="saved-scan-share" title="Copier le résumé" aria-label="Partager">
-            <svg><use href="#i-share"/></svg>
+          <button type="button" class="saved-scan-share" title="Copier le résumé" aria-label="Partager">
+            <svg aria-hidden="true"><use href="#i-share"/></svg>
           </button>
-          <button class="saved-scan-delete" title="Supprimer cette analyse" aria-label="Supprimer">
-            <svg><use href="#i-trash"/></svg>
+          <button type="button" class="saved-scan-delete" title="Supprimer cette analyse" aria-label="Supprimer">
+            <svg aria-hidden="true"><use href="#i-trash"/></svg>
           </button>
         </div>
-      </div>
-    `;
+      </div>`;
   }
 
-  // Charger une analyse
-  function loadScan(scan) {
-    currentScanId = scan.id;
-    
-    // Fermer le dropdown
-    isOpen = false;
-    $('.saved-scans-trigger')?.classList.remove('open');
-    const dropdown = $('.saved-scans-dropdown');
-    if (dropdown) dropdown.hidden = true;
-
-    // Mettre à jour l'UI
+  async function loadScan(scan) {
+    currentScanId = String(scan.id);
+    if (typeof window.closeMenu === 'function') window.closeMenu();
+    else {
+      const m = $('.menu#m-saved');
+      if (m) m.hidden = true;
+    }
     renderScans();
-    
-    // TODO: Charger réellement l'analyse dans l'interface
-    toast(`📂 Chargement : ${scan.root}`);
-    
-    // Simuler le chargement
-    console.log('[SavedScansList] Chargement analyse:', scan.id, scan.root);
-    
-    // Si vous avez une fonction globale pour charger une analyse:
-    // window.loadScanById?.(scan.id);
+    if (typeof window.loadScanById === 'function') {
+      try {
+        await window.loadScanById(scan.id);
+        showMsg(`📂 Analyse chargée : ${scan.root}`);
+      } catch (err) {
+        showMsg(`❌ ${err.message || 'Impossible de charger cette analyse'}`);
+      }
+    } else {
+      showMsg(`❌ Chargeur d'analyse indisponible`);
+    }
   }
 
-  // Supprimer une analyse
   async function deleteScan(scan) {
     if (CONFIG.confirmDelete) {
-      if (!confirm(`⚠️ Supprimer l'analyse :\n\n${scan.root}\n\nCette action est irréversible.`)) {
-        return;
-      }
+      const ok = await confirmDialog({
+        title: "Supprimer l'analyse",
+        message: `${scan.pinned ? 'Attention : cette analyse est épinglée.\n\n' : ''}Voulez-vous vraiment supprimer l'analyse :\n${scan.root}\n\nCette action est irréversible.`,
+        confirmLabel: 'Supprimer',
+      });
+      if (!ok) return;
     }
 
     try {
       const res = await fetch('/api/delete-scan', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ scanId: scan.id })
+        body: JSON.stringify({ scanId: scan.id }),
       });
-
       const data = await res.json();
-
-      if (data.success || data.ok) {
-        // Retirer du tableau local
-        scans = scans.filter(s => s.id !== scan.id);
-        
-        // Si c'était l'analyse courante, la déselectionner
-        if (currentScanId === scan.id) {
-          currentScanId = null;
-        }
-
-        renderScans();
-        toast(`✓ Analyse supprimée : ${scan.root}`);
-      } else {
+      if (!res.ok || (!data.success && !data.ok)) {
         throw new Error(data.error || 'Erreur de suppression');
       }
+      scans = scans.filter((s) => String(s.id) !== String(scan.id));
+      if (String(currentScanId) === String(scan.id)) currentScanId = null;
+      renderScans();
+      window.onScansDeleted?.(data.ids || [String(scan.id)]);
+      showMsg(`✓ Analyse supprimée : ${scan.root}`);
     } catch (err) {
       console.error('[SavedScansList] Erreur suppression:', err);
-      toast('❌ Erreur lors de la suppression');
+      showMsg(`❌ ${err.message || 'Erreur lors de la suppression'}`);
     }
   }
 
-  // Nettoyer les analyses terminées
   async function cleanScans() {
-    const doneScans = scans.filter(s => s.status === 'done');
-    
-    if (doneScans.length === 0) {
-      toast('ℹ️ Aucune analyse terminée à nettoyer');
+    const doneUnpinned = scans.filter((s) => s.status === 'done' && !s.pinned);
+    const donePinned = scans.filter((s) => s.status === 'done' && s.pinned);
+
+    if (doneUnpinned.length === 0) {
+      showMsg(
+        donePinned.length > 0
+          ? 'ℹ️ Toutes les analyses terminées sont épinglées (protégées)'
+          : 'ℹ️ Aucune analyse terminée à nettoyer'
+      );
       return;
     }
 
-    if (!confirm(`🧹 Supprimer ${doneScans.length} analyse(s) terminée(s) ?\n\n⚠️ Cette action est irréversible.`)) {
-      return;
-    }
+    const ok = await confirmDialog({
+      title: 'Nettoyer les analyses terminées',
+      message: `Supprimer ${doneUnpinned.length} analyse(s) terminée(s) non épinglée(s) ?${donePinned.length ? `\n(${donePinned.length} analyse(s) épinglée(s) seront conservées)` : ''}\n\nCette action est irréversible.`,
+      confirmLabel: 'Nettoyer',
+    });
+    if (!ok) return;
 
     try {
       const res = await fetch('/api/clean-scans', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' }
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
       });
-
       const data = await res.json();
-
-      if (data.success || data.ok) {
-        const deleted = data.deleted || 0;
-        
-        // Recharger les analyses
-        await loadScans();
-        
-        toast(`✓ ${deleted} analyse(s) supprimée(s)`);
-      } else {
+      if (!res.ok || (!data.success && !data.ok)) {
         throw new Error(data.error || 'Erreur de nettoyage');
       }
+      const deleted = data.deleted || 0;
+      const deletedIds = data.ids || [];
+      if (deletedIds.includes(String(currentScanId))) currentScanId = null;
+      await loadScans();
+      window.onScansDeleted?.(deletedIds);
+      showMsg(
+        `✓ ${deleted} analyse(s) supprimée(s)` +
+          (data.skipped_pinned ? ` (${data.skipped_pinned} épinglée(s) conservée(s))` : '')
+      );
     } catch (err) {
       console.error('[SavedScansList] Erreur nettoyage:', err);
-      toast('❌ Erreur lors du nettoyage');
+      showMsg(`❌ ${err.message || 'Erreur lors du nettoyage'}`);
     }
   }
 
-  // Épingler/désépingler une analyse
   async function togglePin(scan) {
     const newPinState = !scan.pinned;
-    
     try {
       const res = await fetch('/api/scan/pin', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          scanId: scan.id,
-          pinned: newPinState
-        })
+        body: JSON.stringify({ scanId: scan.id, pinned: newPinState }),
       });
-
       const data = await res.json();
-
-      if (data.success) {
-        // Mettre à jour localement
-        scan.pinned = newPinState ? 1 : 0;
-        renderScans();
-        toast(newPinState ? '📌 Scan épinglé' : '📍 Scan désépinglé');
-      } else {
-        throw new Error(data.error || 'Erreur d\'épinglage');
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || "Erreur d'épinglage");
       }
+      scan.pinned = newPinState ? 1 : 0;
+      renderScans();
+      showMsg(newPinState ? '📌 Scan épinglé (protégé)' : '📍 Scan désépinglé');
     } catch (err) {
       console.error('[SavedScansList] Erreur épinglage:', err);
-      toast('❌ Erreur lors de l\'épinglage');
+      showMsg(`❌ ${err.message || "Erreur lors de l'épinglage"}`);
     }
   }
 
-  // Variables pour la comparaison
-  let compareMode = false;
-  let compareSelection = [];
-
-  // Démarrer le mode comparaison
   function startCompare(scan) {
     if (!compareMode) {
       compareMode = true;
       compareSelection = [scan];
-      toast('📊 Sélectionnez un 2ème scan à comparer');
-      
-      // Mettre en surbrillance le scan sélectionné
-      $$('.saved-scan-item').forEach(item => {
-        if (item.dataset.scanId === String(scan.id)) {
-          item.classList.add('compare-selected');
-        }
-      });
+      renderScans();
+      showMsg('📊 Sélectionnez un 2ème scan à comparer');
     } else {
-      // Deuxième sélection
-      if (compareSelection[0].id === scan.id) {
-        toast('⚠️ Veuillez sélectionner un scan différent');
+      if (String(compareSelection[0].id) === String(scan.id)) {
+        compareMode = false;
+        compareSelection = [];
+        renderScans();
+        showMsg('Comparaison annulée');
         return;
       }
-      
       compareSelection.push(scan);
       executeCompare();
     }
   }
 
-  // Exécuter la comparaison
   async function executeCompare() {
     const [scan1, scan2] = compareSelection;
-    
     try {
       const res = await fetch('/api/scan/compare', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          scanId1: scan1.id,
-          scanId2: scan2.id
-        })
+        body: JSON.stringify({ scanId1: scan1.id, scanId2: scan2.id }),
       });
-
       const data = await res.json();
-
-      if (data.success) {
-        showComparisonModal(data.comparison);
-      } else {
+      if (!res.ok || !data.success) {
         throw new Error(data.error || 'Erreur de comparaison');
       }
+      showComparisonModal(data.comparison);
     } catch (err) {
       console.error('[SavedScansList] Erreur comparaison:', err);
-      toast('❌ Erreur lors de la comparaison');
+      showMsg(`❌ ${err.message || 'Erreur lors de la comparaison'}`);
     } finally {
-      // Réinitialiser le mode comparaison
       compareMode = false;
       compareSelection = [];
-      $$('.compare-selected').forEach(item => item.classList.remove('compare-selected'));
+      renderScans();
     }
   }
 
-  // Afficher le modal de comparaison
-  function showComparisonModal(comparison) {
-    const diff = comparison.differences;
-    const sign = (val) => val > 0 ? '+' : '';
-    
-    const modal = document.createElement('div');
-    modal.className = 'modal show';
-    modal.innerHTML = `
-      <div class="dialog" style="max-width: 600px;">
-        <h3 style="margin: 0 0 16px;">📊 Comparaison des scans</h3>
-        
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px;">
-          <div>
-            <h4 style="margin: 0 0 8px; font-size: 14px; color: var(--muted);">Scan 1</h4>
-            <p style="margin: 0 0 4px; font-weight: 600;">${comparison.scan1.root}</p>
-            <p style="margin: 0; font-size: 12px; color: var(--muted);">${formatDate(comparison.scan1.date)}</p>
-          </div>
-          <div>
-            <h4 style="margin: 0 0 8px; font-size: 14px; color: var(--muted);">Scan 2</h4>
-            <p style="margin: 0 0 4px; font-weight: 600;">${comparison.scan2.root}</p>
-            <p style="margin: 0; font-size: 12px; color: var(--muted);">${formatDate(comparison.scan2.date)}</p>
-          </div>
-        </div>
-
-        <div style="background: var(--p0); border-radius: 10px; padding: 16px; margin-bottom: 16px;">
-          <h4 style="margin: 0 0 12px; font-size: 14px;">Différences</h4>
-          
-          <div style="display: flex; flex-direction: column; gap: 8px;">
-            <div style="display: flex; justify-content: space-between;">
-              <span>Fichiers :</span>
-              <span style="font-weight: 600; color: ${diff.files_diff > 0 ? 'var(--bad)' : 'var(--ok)'};">
-                ${sign(diff.files_diff)}${nf(diff.files_diff)} (${sign(diff.files_percent)}${diff.files_percent.toFixed(1)}%)
-              </span>
-            </div>
-            <div style="display: flex; justify-content: space-between;">
-              <span>Taille :</span>
-              <span style="font-weight: 600; color: ${diff.bytes_diff > 0 ? 'var(--bad)' : 'var(--ok)'};">
-                ${sign(diff.bytes_diff)}${formatSize(Math.abs(diff.bytes_diff))} (${sign(diff.bytes_percent)}${diff.bytes_percent.toFixed(1)}%)
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <button class="btn" onclick="this.closest('.modal').remove()" style="width: 100%;">
-          Fermer
-        </button>
-      </div>
-    `;
-    document.body.appendChild(modal);
+  function fmtSigned(val, formatter) {
+    if (val > 0) return '+' + formatter(val);
+    if (val < 0) return '−' + formatter(Math.abs(val));
+    return formatter(0);
   }
 
-  // Exporter un scan
+  function showComparisonModal(comparison) {
+    const diff = comparison.differences;
+    const prev = document.activeElement;
+    const modal = document.createElement('div');
+    modal.className = 'modal show';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.innerHTML = `
+      <div class="dialog" style="max-width:580px">
+        <h3>📊 Comparaison des analyses</h3>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0">
+          <div style="padding:10px;border-radius:10px;background:var(--p0);border:1px solid var(--p1)">
+            <div style="font-size:10px;font-weight:800;color:var(--v3);text-transform:uppercase;margin-bottom:4px">Analyse 1</div>
+            <div style="font-weight:700;font-size:12px;word-break:break-all">${esc(comparison.scan1.root)}</div>
+            <div style="font-size:11px;color:var(--muted);margin-top:3px">${esc(formatDate(comparison.scan1.date))}</div>
+            <div style="font-size:11px;color:var(--vd2);margin-top:4px">${esc(nf(comparison.scan1.files))} fichiers · ${esc(formatSize(comparison.scan1.bytes))}</div>
+          </div>
+          <div style="padding:10px;border-radius:10px;background:var(--p0);border:1px solid var(--p1)">
+            <div style="font-size:10px;font-weight:800;color:var(--v3);text-transform:uppercase;margin-bottom:4px">Analyse 2</div>
+            <div style="font-weight:700;font-size:12px;word-break:break-all">${esc(comparison.scan2.root)}</div>
+            <div style="font-size:11px;color:var(--muted);margin-top:3px">${esc(formatDate(comparison.scan2.date))}</div>
+            <div style="font-size:11px;color:var(--vd2);margin-top:4px">${esc(nf(comparison.scan2.files))} fichiers · ${esc(formatSize(comparison.scan2.bytes))}</div>
+          </div>
+        </div>
+        <div style="background:var(--p0);border:1px solid var(--p2);border-radius:10px;padding:12px;margin-bottom:16px;display:grid;gap:8px">
+          <div style="display:flex;justify-content:space-between;font-size:12.5px">
+            <span>Fichiers :</span>
+            <b style="color:${diff.files_diff > 0 ? 'var(--bad)' : diff.files_diff < 0 ? 'var(--ok)' : 'var(--muted)'}">
+              ${esc(fmtSigned(diff.files_diff, nf))} (${esc(fmtSigned(diff.files_percent, (v) => v.toFixed(1)))} %)
+            </b>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:12.5px">
+            <span>Dossiers :</span>
+            <b style="color:${diff.folders_diff > 0 ? 'var(--bad)' : diff.folders_diff < 0 ? 'var(--ok)' : 'var(--muted)'}">
+              ${esc(fmtSigned(diff.folders_diff || 0, nf))}
+            </b>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:12.5px">
+            <span>Taille totale :</span>
+            <b style="color:${diff.bytes_diff > 0 ? 'var(--bad)' : diff.bytes_diff < 0 ? 'var(--ok)' : 'var(--muted)'}">
+              ${esc(fmtSigned(diff.bytes_diff, formatSize))} (${esc(fmtSigned(diff.bytes_percent, (v) => v.toFixed(1)))} %)
+            </b>
+          </div>
+        </div>
+        <div class="dialog-actions">
+          <button type="button" class="btn btn-primary" data-close>Fermer</button>
+        </div>
+      </div>`;
+    const close = () => {
+      document.removeEventListener('keydown', onKey, true);
+      modal.remove();
+      prev?.focus?.();
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        close();
+      }
+    };
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal || e.target.closest('[data-close]')) close();
+    });
+    document.addEventListener('keydown', onKey, true);
+    document.body.appendChild(modal);
+    modal.querySelector('[data-close]').focus();
+  }
+
   async function exportScan(scan) {
     try {
-      toast('📥 Export en cours...');
-      
+      showMsg('📥 Export CSV en cours...');
       const res = await fetch('/api/scan/export', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ scanId: scan.id })
+        body: JSON.stringify({ scanId: scan.id }),
       });
-
       const data = await res.json();
-
-      if (data.success) {
-        // Créer un fichier CSV
-        const csv = generateCSV(data.data);
-        downloadFile(csv, `scan-${scan.id}-${Date.now()}.csv`, 'text/csv');
-        toast('✓ Export réussi');
-      } else {
-        throw new Error(data.error || 'Erreur d\'export');
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || "Erreur d'export");
       }
+      const csv = generateCSV(data.data);
+      downloadFile('\ufeff' + csv, `scan-${scan.id}-${Date.now()}.csv`, 'text/csv;charset=utf-8');
+      showMsg(`✓ Export réussi (${nf(data.data.entries.length)} éléments)`);
     } catch (err) {
       console.error('[SavedScansList] Erreur export:', err);
-      toast('❌ Erreur lors de l\'export');
+      showMsg(`❌ ${err.message || "Erreur lors de l'export"}`);
     }
   }
 
-  // Générer un CSV à partir des données
   function generateCSV(data) {
-    const headers = ['Nom', 'Taille', 'Type', 'Modifié', 'Créé'];
-    const rows = data.entries.map(e => [
-      `"${e.name.replace(/"/g, '""')}"`,
+    const headers = ['Nom', 'Chemin', 'Taille (octets)', 'Type', 'Catégorie', 'Modifié', 'Créé'];
+    const cell = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+    const rows = data.entries.map((e) => [
+      cell(e.name),
+      cell(e.path || e.name),
       e.size,
-      e.is_dir ? 'Dossier' : 'Fichier',
-      e.modified || '',
-      e.created || ''
+      cell(e.is_dir ? 'Dossier' : 'Fichier'),
+      cell(e.owner || ''),
+      cell(e.modified || ''),
+      cell(e.created || ''),
     ]);
-    
-    return [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+    return [headers.join(';'), ...rows.map((r) => r.join(';'))].join('\r\n');
   }
 
-  // Télécharger un fichier
   function downloadFile(content, filename, mimeType) {
     const blob = new Blob([content], { type: mimeType });
     const url = URL.createObjectURL(blob);
@@ -961,10 +626,9 @@
     a.href = url;
     a.download = filename;
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  // Partager un scan (copier le résumé)
   function shareScan(scan) {
     const summary = `📊 Analyse Disk2Fly
 📁 ${scan.root}
@@ -978,86 +642,48 @@
 Statut : ${scan.status === 'done' ? '✅ Terminé' : scan.status}`;
 
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(summary)
-        .then(() => toast('✓ Résumé copié dans le presse-papiers'))
+      navigator.clipboard
+        .writeText(summary)
+        .then(() => showMsg('✓ Résumé copié dans le presse-papiers'))
         .catch(() => fallbackCopy(summary));
     } else {
       fallbackCopy(summary);
     }
   }
 
-  // Fallback pour copier dans le presse-papiers
   function fallbackCopy(text) {
     const textarea = document.createElement('textarea');
     textarea.value = text;
-    textarea.style.position = 'fixed';
-    textarea.style.opacity = '0';
+    textarea.style.cssText = 'position:fixed;opacity:0';
     document.body.appendChild(textarea);
     textarea.select();
     try {
       document.execCommand('copy');
-      toast('✓ Résumé copié dans le presse-papiers');
-    } catch (err) {
-      toast('❌ Impossible de copier');
+      showMsg('✓ Résumé copié dans le presse-papiers');
+    } catch {
+      showMsg('❌ Impossible de copier');
     }
-    document.body.removeChild(textarea);
+    textarea.remove();
   }
 
-  // Nettoyer les analyses terminées
-  async function cleanScans() {
-    const doneScans = scans.filter(s => s.status === 'done');
-    
-    if (doneScans.length === 0) {
-      toast('ℹ️ Aucune analyse terminée à nettoyer');
-      return;
-    }
-
-    if (!confirm(`🧹 Supprimer ${doneScans.length} analyse(s) terminée(s) ?\n\n⚠️ Cette action est irréversible.`)) {
-      return;
-    }
-
-    try {
-      const res = await fetch('/api/clean-scans', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' }
-      });
-
-      const data = await res.json();
-
-      if (data.success || data.ok) {
-        const deleted = data.deleted || 0;
-        
-        // Recharger les analyses
-        await loadScans();
-        
-        toast(`✓ ${deleted} analyse(s) supprimée(s)`);
-      } else {
-        throw new Error(data.error || 'Erreur de nettoyage');
-      }
-    } catch (err) {
-      console.error('[SavedScansList] Erreur nettoyage:', err);
-      toast('❌ Erreur lors du nettoyage');
-    }
-  }
-
-  // Initialisation au chargement du DOM
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', createSavedScansList);
   } else {
     createSavedScansList();
   }
 
-  // Exposer l'API publique
   window.SavedScansList = {
     reload: loadScans,
+    getScans: () => scans.slice(),
     setCurrentScan: (id) => {
-      currentScanId = id;
+      currentScanId = id ? String(id) : null;
       renderScans();
     },
     toggleDetail: () => {
       CONFIG.showDetailedInfo = !CONFIG.showDetailedInfo;
+      const btn = $('.saved-scans-toggle-detail');
+      if (btn) btn.setAttribute('aria-pressed', String(CONFIG.showDetailedInfo));
       renderScans();
-    }
+    },
   };
-
 })();
