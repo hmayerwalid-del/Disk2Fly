@@ -131,6 +131,9 @@
           <button type="button" class="btn btn-sm saved-scans-clean" title="Supprimer les analyses terminées non épinglées">
             <svg aria-hidden="true"><use href="#i-broom"/></svg>Nettoyer terminés (non épinglés)
           </button>
+          <button type="button" class="btn btn-sm saved-scans-cleanup-old" title="Supprimer les analyses de plus de 7 jours (non épinglées)">
+            <svg aria-hidden="true"><use href="#i-clock"/></svg>Nettoyer anciennes (>7j)
+          </button>
         </div>
       </div>
     `;
@@ -195,6 +198,7 @@
     const toggleDetail = $('.saved-scans-toggle-detail', menu);
     const refreshBtn = $('.saved-scans-refresh', menu);
     const cleanBtn = $('.saved-scans-clean', menu);
+    const cleanupOldBtn = $('.saved-scans-cleanup-old', menu);
 
     // Empêcher la fermeture du menu sur interaction interne (sauf sélection d'un scan)
     menu.addEventListener('click', (e) => {
@@ -215,6 +219,10 @@
 
     if (cleanBtn) {
       cleanBtn.addEventListener('click', () => cleanScans());
+    }
+
+    if (cleanupOldBtn) {
+      cleanupOldBtn.addEventListener('click', () => cleanupOldScans());
     }
   }
 
@@ -444,6 +452,32 @@
     } catch (err) {
       console.error('[SavedScansList] Erreur nettoyage:', err);
       showMsg(`❌ ${err.message || 'Erreur lors du nettoyage'}`);
+    }
+  }
+
+  async function cleanupOldScans() {
+    const ok = await confirmDialog({
+      title: 'Nettoyage automatique',
+      message: 'Supprimer les analyses de plus de 7 jours (non épinglées) ?\n\nCette action est irréversible.',
+      confirmLabel: 'Nettoyer',
+    });
+    if (!ok) return;
+
+    try {
+      const res = await fetch('/api/scan/cleanup-old', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Erreur de nettoyage');
+      }
+      await loadScans();
+      showMsg(`✓ ${data.deleted || 0} analyse(s) supprimée(s)`);
+    } catch (err) {
+      console.error('[SavedScansList] Erreur cleanup old:', err);
+      showMsg(`❌ ${err.message || 'Erreur lors du nettoyage automatique'}`);
     }
   }
 
