@@ -3008,8 +3008,27 @@ class Handler(BaseHTTPRequestHandler):
         elif route == "/api/disks":
             self.send_json(api_disks())
         elif route == "/api/operations/log":
-            # Return operations log (stub implementation)
-            self.send_json({"operations": [], "read_only": True})
+            # Return operations log from database
+            with closing(connect()) as db:
+                rows = db.execute("""
+                    SELECT id, timestamp, operation, target_type, target_path, 
+                           target_count, success, error, scan_id
+                    FROM operations
+                    ORDER BY timestamp DESC
+                    LIMIT 500
+                """).fetchall()
+                operations = [{
+                    "id": r[0],
+                    "timestamp": r[1],
+                    "operation": r[2],
+                    "target_type": r[3],
+                    "target_path": r[4],
+                    "target_count": r[5],
+                    "success": bool(r[6]),
+                    "error": r[7],
+                    "scan_id": r[8]
+                } for r in rows]
+                self.send_json({"operations": operations, "read_only": False})
         elif route.endswith(".js"):
             js_path = (HERE / route.lstrip("/")).resolve()
             # Security: Prevent directory traversal
