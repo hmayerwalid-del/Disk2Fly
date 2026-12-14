@@ -2999,7 +2999,7 @@ class Handler(BaseHTTPRequestHandler):
             summary = scan_summary(parse_sid(route.rsplit("/", 1)[-1]))
             self.send_json(summary or {"error": "Analyse introuvable"}, 200 if summary else 404)
         elif route == "/api/translations":
-            translations_path = HERE / "translations.json"
+            translations_path = HERE / "static" / "translations.json"
             if translations_path.exists():
                 translations = json.loads(translations_path.read_text(encoding="utf-8"))
                 self.send_json(translations)

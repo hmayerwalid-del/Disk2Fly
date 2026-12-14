@@ -115,26 +115,22 @@ python -m pytest tests -q
 ```
 
 **État** : ✅ Tests backend passent  
-**Tests DOM** : ⚠️ Échecs documentés (voir `tests/README.md`)
+**Tests DOM** : ⚠️ Échecs documentés (voir `docs/rapports-techniques/STATUS-TESTS-FINAL.md`)
 
 ---
 
 ## 🛠️ Prérequis
 
-- **Python 3.7+**
-- **Flask** (installé automatiquement)
+- **Python 3.9+ (3.13 recommandé)**
+- **Aucune dépendance externe** : Disk2Fly utilise uniquement la bibliothèque standard Python
 - **Navigateur moderne** (Chrome, Firefox, Edge, Safari)
 
 ### Vérifier l'installation
 ```bash
-python --version
-python -c "import flask; print(f'Flask {flask.__version__}')"
+python --version  # Doit afficher 3.9 ou supérieur
 ```
 
-### Installer les dépendances
-```bash
-pip install flask
-```
+**Avantage** : Pas besoin d'installer Flask ou d'autres dépendances. Disk2Fly fonctionne immédiatement avec Python standard.
 
 ---
 
