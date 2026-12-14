@@ -175,11 +175,6 @@ python app.py --port 8766
 ### Python introuvable
 Ajoutez Python au PATH système ou réinstallez depuis [python.org](https://www.python.org/)
 
-### Module 'flask' introuvable
-```bash
-pip install flask
-```
-
 ### Plus d'aide
 Consultez **[docs/guides-utilisateur/README-Lancement.md](docs/guides-utilisateur/README-Lancement.md)**
 
