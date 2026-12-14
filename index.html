@@ -818,7 +818,7 @@ html.hc .tr{border-bottom-color:var(--p3)}html.hc .tr.sel{box-shadow:inset 5px 0
         </div>
 
         <section class="sortcard">
-          <div class="rowh"><h4>Tri multi-critère</h4><p class="hint" id="noCrit">Aucun tri ajouté — dossiers d'abord, puis par nom.</p><button type="button" class="btn btn-sm" id="addCrit"><svg><use href="#i-plus"/></svg>Ajouter un critère</button></div>
+          <div class="rowh"><h4 data-i18n="multi_sort_title">Tri multi-critère</h4><p class="hint" id="noCrit" data-i18n="no_sort_added">Aucun tri ajouté — dossiers d'abord, puis par nom.</p><button type="button" class="btn btn-sm" id="addCrit"><svg><use href="#i-plus"/></svg><span data-i18n="add_criterion">Ajouter un critère</span></button></div>
           <div id="crits"></div>
         </section>
       </div>
@@ -2063,18 +2063,18 @@ function activeFilterDefs() {
   const list = [];
   const val = (id) => byId(id).value.trim();
   const clr = (id, def = '') => () => { byId(id).value = def; applyFilters(); };
-  if (val('q')) list.push(['Recherche : ' + val('q'), clr('q')]);
-  if (val('fName')) list.push(['Nom : ' + val('fName'), clr('fName')]);
+  if (val('q')) list.push([t('search_label') + ' : ' + val('q'), clr('q')]);
+  if (val('fName')) list.push([t('name') + ' : ' + val('fName'), clr('fName')]);
   if (val('minSize')) list.push([`≥ ${val('minSize')} ${byId('minSizeUnit').selectedOptions[0].text}`, clr('minSize')]);
   if (val('maxSize')) list.push([`≤ ${val('maxSize')} ${byId('maxSizeUnit').selectedOptions[0].text}`, clr('maxSize')]);
-  if (val('ty')) list.push(['Type : ' + val('ty'), clr('ty')]);
-  if (val('dateFrom')) list.push(['Depuis : ' + val('dateFrom'), clr('dateFrom')]);
-  if (val('dateTo')) list.push(["Jusqu'au : " + val('dateTo'), clr('dateTo')]);
-  if (val('ct')) list.push(['Catégorie : ' + val('ct'), clr('ct')]);
-  if (val('el')) list.push(['Élément : ' + val('el'), () => { byId('el').value = ''; byId('tTy').value = ''; applyFilters(); }]);
-  if (scopeAll()) list.push(['Tout le scan', () => { byId('scopeAll').checked = false; applyFilters(); }]);
-  if (!hideSys()) list.push(['Éléments système inclus', async () => { byId('hideSystem').checked = true; await reloadTree(); applyFilters(); }]);
-  if (duplicateMode) list.push(['Doublons', () => { duplicateMode = false; applyFilters(); }]);
+  if (val('ty')) list.push([t('type_label') + ' : ' + val('ty'), clr('ty')]);
+  if (val('dateFrom')) list.push([t('date_from_label') + ' : ' + val('dateFrom'), clr('dateFrom')]);
+  if (val('dateTo')) list.push([t('date_to_label') + ' : ' + val('dateTo'), clr('dateTo')]);
+  if (val('ct')) list.push([t('category_label') + ' : ' + val('ct'), clr('ct')]);
+  if (val('el')) list.push([t('element_label') + ' : ' + val('el'), () => { byId('el').value = ''; byId('tTy').value = ''; applyFilters(); }]);
+  if (scopeAll()) list.push([t('whole_scan'), () => { byId('scopeAll').checked = false; applyFilters(); }]);
+  if (!hideSys()) list.push([t('system_items_included'), async () => { byId('hideSystem').checked = true; await reloadTree(); applyFilters(); }]);
+  if (duplicateMode) list.push([t('duplicates_label'), () => { duplicateMode = false; applyFilters(); }]);
   return list;
 }
 function renderChips() {
@@ -2723,15 +2723,27 @@ byId('rows').addEventListener('dblclick', (e) => {
 });
 
 /* ================= Tri multi-critère & En-têtes & Pagination & Filtres ================= */
-const SORT_OPTS = [['name', 'Nom'], ['size', 'Taille'], ['delta', 'Évolution'], ['type', 'Type'], ['owner', 'Catégorie'], ['created', 'Création'], ['modified', 'Modifié'], ['path', 'Chemin']];
+function getSortOpts() {
+  return [
+    ['name', t('name')],
+    ['size', t('size')],
+    ['delta', t('evolution')],
+    ['type', t('type')],
+    ['owner', t('category')],
+    ['created', t('creation')],
+    ['modified', t('modified')],
+    ['path', t('path')]
+  ];
+}
 function drawSort() {
   const box = byId('crits');
   byId('noCrit').hidden = sortKeys.length > 0;
+  const SORT_OPTS = getSortOpts();
   box.innerHTML = sortKeys.map((k, i) => `
     <div class="crit" data-si="${i}">
       <select class="field skey" aria-label="Critère de tri">${SORT_OPTS.map(([v, l]) => `<option value="${v}"${k.key === v ? ' selected' : ''}>${l}</option>`).join('')}</select>
-      <select class="field sdir" aria-label="Ordre de tri"><option value="asc"${k.dir === 'asc' ? ' selected' : ''}>Croissant</option><option value="desc"${k.dir === 'desc' ? ' selected' : ''}>Décroissant</option></select>
-      <button type="button" class="btn btn-danger btn-icon btn-sm sdel" aria-label="Retirer"><svg><use href="#i-x"/></svg></button>
+      <select class="field sdir" aria-label="Ordre de tri"><option value="asc"${k.dir === 'asc' ? ' selected' : ''}>${t('ascending_label')}</option><option value="desc"${k.dir === 'desc' ? ' selected' : ''}>${t('descending_label')}</option></select>
+      <button type="button" class="btn btn-danger btn-icon btn-sm sdel" aria-label="${t('remove_criterion')}"><svg><use href="#i-x"/></svg></button>
     </div>`).join('');
   $$('.th span[data-sort]').forEach((sp) => {
     sp.querySelector('.sarr')?.remove();
