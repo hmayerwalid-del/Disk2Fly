@@ -1,5 +1,62 @@
-*.sqlite3
-*.sqlite3-wal
-*.sqlite3-shm
+# Python
 __pycache__/
-*.ancienne-*
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+*.egg
+*.egg-info/
+dist/
+build/
+*.log
+
+# Base de données
+*.sqlite3
+*.db
+
+# Fichiers temporaires
+*.tmp
+*.bak
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.iml
+.project
+.pydevproject
+.settings/
+
+# Tests
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+
+# Agents et workflows
+.agents/
+.kiro/
+
+# Node (si jamais utilisé)
+node_modules/
+package-lock.json
+yarn.lock
+
+# OS
+.DS_Store
+.AppleDouble
+.LSOverride
+Icon
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
