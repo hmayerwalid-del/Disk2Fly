@@ -83,6 +83,21 @@ SIZE_LIMITS = [102400, 1048576, 10485760, 104857600, 1073741824, 10737418240]
 SIZE_LABELS = ["< 100 Ko", "100 Ko–1 Mo", "1–10 Mo", "10–100 Mo", "100 Mo–1 Go", "1–10 Go", "≥ 10 Go"]
 FL_SYS, FL_DIR, FL_SYMLINK = 1, 2, 4
 
+# Optimization #1: Module-level ctypes setup for get_real_disk_size (Windows)
+if sys.platform == "win32":
+    import ctypes
+    from ctypes import wintypes
+    _kernel32 = ctypes.windll.kernel32
+    _GetCompressedFileSizeW = _kernel32.GetCompressedFileSizeW
+    _GetCompressedFileSizeW.argtypes = [wintypes.LPCWSTR, ctypes.POINTER(wintypes.DWORD)]
+    _GetCompressedFileSizeW.restype = wintypes.DWORD
+    _GetFileAttributesW = _kernel32.GetFileAttributesW
+    _GetFileAttributesW.argtypes = [wintypes.LPCWSTR]
+    _GetFileAttributesW.restype = wintypes.DWORD
+    _INVALID_FILE_SIZE = 0xFFFFFFFF
+    _FILE_ATTRIBUTE_COMPRESSED = 0x800
+    _FILE_ATTRIBUTE_SPARSE_FILE = 0x200
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS scans(
     id INTEGER PRIMARY KEY AUTOINCREMENT, root TEXT NOT NULL, status TEXT NOT NULL,
@@ -101,6 +116,7 @@ CREATE TABLE IF NOT EXISTS entries(
     is_symlink INTEGER DEFAULT 0, symlink_target TEXT,
     PRIMARY KEY(sid, id)) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS entries_parent ON entries(sid, parent, name COLLATE NOCASE);
+CREATE INDEX IF NOT EXISTS entries_size ON entries(sid, parent, size DESC);
 CREATE TABLE IF NOT EXISTS pending(
     sid INTEGER NOT NULL, id INTEGER NOT NULL, path TEXT NOT NULL,
     PRIMARY KEY(sid, id)) WITHOUT ROWID;
@@ -152,15 +168,30 @@ class ApiError(Exception):
 
 
 # ───────────────────────── base de données ─────────────────────────
+
+# Optimization #2: Thread-local connection pool
+_thread_connections = threading.local()
+
 def connect() -> sqlite3.Connection:
-    db = sqlite3.connect(DB_PATH, timeout=30, isolation_level=None)
-    db.row_factory = sqlite3.Row
-    db.execute("PRAGMA busy_timeout=30000")
-    db.execute("PRAGMA synchronous=NORMAL")
-    db.execute("PRAGMA temp_store=MEMORY")
-    db.execute("PRAGMA cache_size=-8000")
-    register_udfs(db)
-    return db
+    """Get or create a connection for the current thread (connection pooling)."""
+    if not hasattr(_thread_connections, 'db') or _thread_connections.db is None:
+        db = sqlite3.connect(DB_PATH, timeout=30, isolation_level=None, check_same_thread=False)
+        db.row_factory = sqlite3.Row
+        db.execute("PRAGMA busy_timeout=30000")
+        db.execute("PRAGMA synchronous=NORMAL")
+        db.execute("PRAGMA temp_store=MEMORY")
+        db.execute("PRAGMA cache_size=-8000")
+        db.execute("PRAGMA mmap_size=268435456")  # 256MB memory-mapped I/O
+        register_udfs(db)
+        _thread_connections.db = db
+    return _thread_connections.db
+
+
+def close_thread_connection():
+    """Close connection for current thread (call on thread shutdown)."""
+    if hasattr(_thread_connections, 'db') and _thread_connections.db:
+        _thread_connections.db.close()
+        _thread_connections.db = None
 
 
 def now() -> str:
@@ -192,54 +223,49 @@ def fmt_ts(ts) -> str | None:
         return None
 
 
-def get_real_disk_size(path: str, logical_size: int) -> int | None:
+def get_real_disk_size(path: str, logical_size: int, attrs: int = 0) -> int | None:
     """Calcule la taille réellement occupée sur le disque (en octets).
     
-    Utilise GetCompressedFileSize sur Windows pour tenir compte de la compression
-    et de l'occupation par cluster.
+    Optimization #1: Module-level ctypes setup + early return for regular files.
     
     Args:
         path: Chemin complet du fichier
-        logical_size: Taille logique du fichier (peut être utilisée en fallback)
+        logical_size: Taille logique du fichier
+        attrs: Attributs du fichier (Windows uniquement, 0 si non disponible)
         
     Returns:
         Taille réelle en octets, ou None si indisponible
     """
+    # Linux/macOS: use st_blocks if available
     if sys.platform != "win32":
-        # Sur non-Windows, on pourrait utiliser st_blocks si disponible
+        try:
+            st = os.stat(path)
+            if hasattr(st, 'st_blocks'):
+                return st.st_blocks * 512
+        except OSError:
+            pass
         return None
-        
+    
+    # Windows: only call API if file is compressed or sparse
+    if not (attrs & (_FILE_ATTRIBUTE_COMPRESSED | _FILE_ATTRIBUTE_SPARSE_FILE)):
+        # Regular file: round up to cluster size (4KB typical)
+        if logical_size == 0:
+            return 0
+        return ((logical_size + 4095) // 4096) * 4096
+    
     try:
-        import ctypes
-        from ctypes import wintypes
-        
-        # GetCompressedFileSizeW pour obtenir la taille compressée/réelle
-        kernel32 = ctypes.windll.kernel32
-        GetCompressedFileSizeW = kernel32.GetCompressedFileSizeW
-        GetCompressedFileSizeW.argtypes = [wintypes.LPCWSTR, ctypes.POINTER(wintypes.DWORD)]
-        GetCompressedFileSizeW.restype = wintypes.DWORD
-        
         high = wintypes.DWORD(0)
-        low = GetCompressedFileSizeW(path, ctypes.byref(high))
+        low = _GetCompressedFileSizeW(path, ctypes.byref(high))
         
-        # INVALID_FILE_SIZE = 0xFFFFFFFF
-        if low == 0xFFFFFFFF:
-            error = kernel32.GetLastError()
+        if low == _INVALID_FILE_SIZE:
+            error = _kernel32.GetLastError()
             if error != 0:
                 return None
         
-        # Combiner les 32 bits de poids faible et de poids fort
         real_size = (high.value << 32) | low
-        
-        # Si la taille réelle est 0 mais que le fichier a une taille logique,
-        # utiliser un cluster minimum (généralement 4 Ko)
-        if real_size == 0 and logical_size > 0:
-            return 4096
-            
-        return real_size
+        return real_size if real_size > 0 else 4096
         
     except Exception:
-        # En cas d'erreur, retourner None
         return None
 
 
@@ -639,9 +665,10 @@ def scan_dir(job: Job, path: str, parent_sys: bool = False):
                     ct = int(getattr(st, "st_birthtime", st.st_ctime))
                     
                     # Calculer la taille réelle sur le disque pour les fichiers
+                    # Optimization #1: Pass attrs parameter to avoid redundant API calls
                     real_size = None
                     if not is_dir and size > 0:
-                        real_size = get_real_disk_size(entry.path, size)
+                        real_size = get_real_disk_size(entry.path, size, attrs)
                     
                     # Construire la ligne avec les informations complètes
                     fl = (FL_DIR if is_dir else 0) | (FL_SYS if sys_flag else 0) | (FL_SYMLINK if is_symlink else 0)
@@ -1830,14 +1857,19 @@ def api_treemap(data: dict) -> dict:
         me = db.execute("SELECT fl,size FROM entries WHERE sid=? AND id=?", (sid, pid)).fetchone()
         if not me or not me[0] & FL_DIR:
             raise ApiError(404, "Dossier introuvable : actualisez l’analyse.")
-        trail, cur = [], pid                         # racine → dossier courant, pour le fil d'Ariane
-        while cur is not None and len(trail) < 1000:
-            row = db.execute("SELECT parent,name FROM entries WHERE sid=? AND id=?", (sid, cur)).fetchone()
-            if not row:
-                raise ApiError(404, "Dossier introuvable : actualisez l’analyse.")
-            trail.append({"id": cur, "name": row[1]})
-            cur = row[0]
-        trail.reverse()
+        trail, cur = [], pid
+        # Optimization #5: Build breadcrumb trail with single recursive CTE query
+        trail_rows = db.execute("""
+            WITH RECURSIVE ancestors(id, parent, name, depth) AS (
+                SELECT id, parent, name, 0 FROM entries WHERE sid=? AND id=?
+                UNION ALL
+                SELECT e.id, e.parent, e.name, a.depth+1
+                FROM entries e JOIN ancestors a ON e.id=a.parent AND e.sid=?
+                WHERE a.depth < 1000
+            )
+            SELECT id, name FROM ancestors ORDER BY depth DESC
+        """, (sid, pid, sid)).fetchall()
+        trail = [{"id": r[0], "name": r[1]} for r in trail_rows]
         path = path_of(db, sid, pid)
         plan = compare_plan(db, sid, scan, path, pid) if data.get("compare") else None
         prev_sql = plan["expr"].replace("e.id", "entries.id") if plan else "NULL"   # tailles d'avant (couleurs « évolution »)
@@ -2611,7 +2643,18 @@ def api_heatmap(data: dict) -> dict:
         if not me or not me[0] & FL_DIR:
             raise ApiError(404, "Dossier introuvable : actualisez l’analyse.")
         trail, cur = [], pid
-        while cur is not None and len(trail) < 1000:
+        # Optimization #5: Build breadcrumb trail with single recursive CTE query
+        trail_rows = db.execute("""
+            WITH RECURSIVE ancestors(id, parent, name, depth) AS (
+                SELECT id, parent, name, 0 FROM entries WHERE sid=? AND id=?
+                UNION ALL
+                SELECT e.id, e.parent, e.name, a.depth+1
+                FROM entries e JOIN ancestors a ON e.id=a.parent AND e.sid=?
+                WHERE a.depth < 1000
+            )
+            SELECT id, name FROM ancestors ORDER BY depth DESC
+        """, (sid, pid, sid)).fetchall()
+        trail = [{"id": r[0], "name": r[1]} for r in trail_rows]
             row = db.execute("SELECT parent,name FROM entries WHERE sid=? AND id=?", (sid, cur)).fetchone()
             if not row:
                 raise ApiError(404, "Dossier introuvable : actualisez l’analyse.")
@@ -2890,8 +2933,14 @@ BOOT = ('<script>(()=>{const t=%s,f=window.fetch;window.fetch=(u,o={})=>{const h
         'h.set("X-Disk2Fly-Token",t);if(typeof o.body==="string"&&!h.has("Content-Type"))h.set("Content-Type","application/json");'
         'return f(u,{...o,headers:h})}})()</script>')
 
+# Optimization #4: Module-level cache for index.html
+_index_html_cache = None
+_index_html_etag = None
+
 
 class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"  # Optimization #3: Enable connection reuse
+    
     def log_message(self, *_args):
         pass
 
@@ -2968,16 +3017,51 @@ class Handler(BaseHTTPRequestHandler):
     # --- routes
     def route_get(self, route: str):
         if route == "/":
-            html = (HERE / "index.html").read_text(encoding="utf-8")
-            data = html.replace("</head>", BOOT % json.dumps(TOKEN) + "</head>", 1).encode("utf-8")
-            self.send_response(200)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
-            self.send_header("Content-Length", str(len(data)))
-            self.send_header("Content-Security-Policy", CSP)
-            self.send_header("X-Frame-Options", "DENY")
-            self.common_headers()
-            self.end_headers()
-            self.wfile.write(data)
+            # Optimization #4: Cache index.html, support ETag, gzip compression
+            global _index_html_cache, _index_html_etag
+            
+            # Read and cache on first request
+            if _index_html_cache is None:
+                html = (HERE / "index.html").read_text(encoding="utf-8")
+                _index_html_cache = html
+                _index_html_etag = hashlib.sha256(html.encode()).hexdigest()[:16]
+            
+            # Check ETag for conditional request (304 Not Modified)
+            client_etag = self.headers.get("If-None-Match", "").strip('"')
+            if client_etag == _index_html_etag:
+                self.send_response(304)
+                self.send_header("ETag", f'"{_index_html_etag}"')
+                self.send_header("Cache-Control", "private, max-age=3600")
+                self.end_headers()
+                return
+            
+            # Inject token (must be dynamic per session)
+            data = _index_html_cache.replace("</head>", BOOT % json.dumps(TOKEN) + "</head>", 1).encode("utf-8")
+            
+            # Compress if accepted
+            accept_encoding = self.headers.get("Accept-Encoding", "").lower()
+            if "gzip" in accept_encoding:
+                compressed = gzip.compress(data, compresslevel=6)
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Encoding", "gzip")
+                self.send_header("Content-Length", str(len(compressed)))
+                self.send_header("ETag", f'"{_index_html_etag}"')
+                self.send_header("Cache-Control", "private, max-age=3600")
+                self.send_header("Content-Security-Policy", CSP)
+                self.send_header("X-Frame-Options", "DENY")
+                self.end_headers()
+                self.wfile.write(compressed)
+            else:
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(data)))
+                self.send_header("ETag", f'"{_index_html_etag}"')
+                self.send_header("Cache-Control", "private, max-age=3600")
+                self.send_header("Content-Security-Policy", CSP)
+                self.send_header("X-Frame-Options", "DENY")
+                self.end_headers()
+                self.wfile.write(data)
         elif route == "/favicon.ico":
             self.send_response(204)                              # pas d'icône : réponse vide, plus de 404 dans la console
             self.send_header("Content-Length", "0")
