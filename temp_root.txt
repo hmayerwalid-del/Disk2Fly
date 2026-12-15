@@ -1,0 +1,9 @@
+:root{
+  --v1:#5b4de0; --v2:#4a3cc8; --v3:#3a2fb5; --vd1:#2b218f; --vd2:#251c70; --vd3:#140e45;
+  --p0:#f7f6ff; --p1:#e2dffb; --p2:#cfcaf6; --p3:#aaa3e8;
+  --gold:#f4b53f; --gold-l:#ffe9a0; --gold-d:#f6a91c;
+  --ok:#2f9d6a; --bad:#dd3333; --text:#1c1850; --muted:#6a6590;
+  --t-files:#2f7d6a; --t-folders:#2f63b5; --t-space:#d9731f; --t-view:#7a4bb0;
+  --h:32px;
+  --font:Inter,"Segoe UI",system-ui,sans-serif;
+}
