@@ -75,9 +75,18 @@ DB_PATH = Path(os.environ.get("DISK2FLY_DB", HERE / "disk2fly.sqlite3"))
 TOKEN = secrets.token_urlsafe(32)          # change à chaque lancement
 ALLOWED_HOSTS: set[str] = set()
 MAX_BODY = 1 << 20
-SYSTEM_NAMES = {"windows", "program files", "program files (x86)", "programdata",
-                "$recycle.bin", "system volume information", "perflogs", "recovery"}
-SKIP_NAMES = {"$recycle.bin", "system volume information"}
+# Platform-specific system directories
+if sys.platform == "win32":
+    SYSTEM_NAMES = {"windows", "program files", "program files (x86)", "programdata",
+                    "$recycle.bin", "system volume information", "perflogs", "recovery"}
+    SKIP_NAMES = {"$recycle.bin", "system volume information"}
+elif sys.platform == "darwin":  # macOS
+    SYSTEM_NAMES = {".trash", ".trashes", "system", "library", "volumes", "private",
+                    ".spotlight-v100", ".fseventsd", ".documentrevisions-v100"}
+    SKIP_NAMES = {".trash", ".trashes", ".spotlight-v100", ".fseventsd"}
+else:  # Linux and other Unix-like systems
+    SYSTEM_NAMES = {"proc", "sys", "dev", "tmp", "var", "boot", "lost+found", "run"}
+    SKIP_NAMES = {"proc", "sys", "dev"}
 ACTIVE_STATES = ("running", "queued", "paused")
 SIZE_LIMITS = [102400, 1048576, 10485760, 104857600, 1073741824, 10737418240]
 SIZE_LABELS = ["< 100 Ko", "100 Ko–1 Mo", "1–10 Mo", "10–100 Mo", "100 Mo–1 Go", "1–10 Go", "≥ 10 Go"]
@@ -2112,6 +2121,20 @@ def to_trash(path: str) -> None:
     if os.environ.get("DISK2FLY_PERMANENT") == "1":
         shutil.rmtree(path) if os.path.isdir(path) and not os.path.islink(path) else os.unlink(path)
         return
+    
+    # macOS: Use native osascript to move to Trash
+    if sys.platform == "darwin":
+        try:
+            # Escape path for AppleScript
+            escaped_path = path.replace('"', '\\"')
+            script = f'tell application "Finder" to delete POSIX file "{escaped_path}"'
+            subprocess.run(["osascript", "-e", script], check=True, capture_output=True, text=True)
+            return
+        except subprocess.CalledProcessError as e:
+            # Fall through to alternative methods if osascript fails
+            pass
+    
+    # Windows: Use SHFileOperationW
     if os.name == "nt":
         import ctypes
         from ctypes import wintypes
@@ -2127,10 +2150,13 @@ def to_trash(path: str) -> None:
         if code or op.fAnyOperationsAborted:
             raise OSError(f"Envoi à la corbeille refusé (code {code}).")
         return
+    
+    # Linux: Try gio trash or trash-put
     for tool in (["gio", "trash"], ["trash-put"]):
         if shutil.which(tool[0]):
             subprocess.run(tool + [path], check=True, capture_output=True)
             return
+    
     raise OSError("Aucune corbeille disponible (définissez DISK2FLY_PERMANENT=1 pour supprimer définitivement).")
 
 

@@ -125,9 +125,49 @@ python -m pytest tests -q
 - **Aucune dépendance externe** : Disk2Fly utilise uniquement la bibliothèque standard Python
 - **Navigateur moderne** (Chrome, Firefox, Edge, Safari)
 
+### Plateformes supportées
+
+| Plateforme | Support | Lancement | Corbeille |
+|------------|---------|-----------|-----------|
+| 🪟 **Windows** | ✅ Complet | `Lancer-Disk2Fly.bat` | Corbeille Windows |
+| 🐧 **Linux** | ✅ Complet | `./launch.sh` | gio/trash-put |
+| 🍎 **macOS** | ✅ Complet | `./launch.command` | Finder Trash |
+
 ### Vérifier l'installation
 ```bash
 python --version  # Doit afficher 3.9 ou supérieur
+```
+
+### Installation rapide par plateforme
+
+**Windows :**
+```bash
+# Double-cliquez sur Lancer-Disk2Fly.bat
+# OU depuis le terminal :
+python app.py --open
+```
+
+**Linux :**
+```bash
+# Rendre le script exécutable (une seule fois)
+chmod +x launch.sh
+
+# Lancer Disk2Fly
+./launch.sh
+# OU directement :
+python3 app.py --open
+```
+
+**macOS :**
+```bash
+# Rendre le script exécutable (une seule fois)
+chmod +x launch.command
+
+# Double-cliquez sur launch.command dans le Finder
+# OU depuis le terminal :
+./launch.command
+# OU directement :
+python3 app.py --open
 ```
 
 **Avantage** : Pas besoin d'installer Flask ou d'autres dépendances. Disk2Fly fonctionne immédiatement avec Python standard.
